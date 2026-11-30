@@ -1,6 +1,6 @@
 import { VerificationDeliveryHealth } from './VerificationDeliveryHealth';
 import { AdminDialog, AdminPanel } from './AdminLayout';
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, lazy, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Actor } from "./App";
 import { request } from "./App";
@@ -8,7 +8,7 @@ import { Alert, ConfirmDialog, LoadingState, SectionHeader } from "./ui";
 import { PlatformCommercial } from "./PlatformCommercial";
 import { PlatformAppearance } from "./PlatformAppearance";
 import { PlatformHelpAdmin } from "./PlatformHelpAdmin";
-import { OperationsPanel } from "./OperationsWorkspace";
+import { RouteScreen } from "./RouteScreen";
 import { createLatestResultGuard } from "./workspaceState";
 import {
   normalizePlatformSearch,
@@ -18,6 +18,8 @@ import {
   PlatformPagination,
   usePlatformListState,
 } from "./PlatformAdminUi";
+
+const OperationsPanel=lazy(()=>import("./OperationsWorkspace").then(module=>({default:module.OperationsPanel})));
 
 type Organization = {
   id: string;
@@ -303,7 +305,7 @@ function ScopedPlatform({ actor }: { actor: Actor }) {
       {tab === "appearance" && (
         <PlatformAppearance actor={actor} onSaved={saved} onError={setError} />
       )}{" "}
-      {tab === "observability" && <OperationsPanel/>}
+      {tab === "observability" && <RouteScreen><OperationsPanel/></RouteScreen>}
       {tab === "help" && (
         <PlatformHelpAdmin actor={actor} onSaved={saved} onError={setError} />
       )}{" "}

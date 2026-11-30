@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-12-01 — Help and performance remediation implemented locally
+
+Structured safe Help/knowledge reader, role-scoped authoring, searchable deep
+links and modal contextual guides; secondary route and Operations code loads
+on demand. Web95, focused API17, 86 migration rehearsal/cleanup, build,
+typecheck and local production-browser fixtures pass. Controlled median entry
+time improved 17.6% for ticket composer and 17.3% for Platform organizations.
+Evidence and limits: docs/UX_HELP_PERFORMANCE_20261201.md. No Preview/main release.
+
 ## 2026-12-01 — reports and workspace workflow implemented locally
 
 Report and CSV share the displayed UTC range; safe date feedback, readable

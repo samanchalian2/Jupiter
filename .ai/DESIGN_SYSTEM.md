@@ -22,6 +22,13 @@ rendered. On narrow multi-workspace sessions the header can reflow to two
 rows so the context selector and actions stay visible. Setup surfaces blocking
 requirements before optional recommendations; permissions remain server-owned.
 
+Published Help, contextual Help, knowledge reading and Help authoring preview
+share a bounded article style with text headings, paragraphs, lists and code.
+Keep reading separate from authoring. Contextual Help uses a modal with Escape
+and focus restoration; list, article and retry statuses remain distinct.
+Load secondary workspaces on demand while leaving the app shell and ticket
+composer available during normal navigation.
+
 Admin/settings action groups use8px horizontal/vertical gap with wrapping; shared
 groups cover inline/table/member/button-row/dialog/appearance-preview controls.
 Legacy adjacent buttons/semantic button-links receive logical RTL-safe spacing

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Help, knowledge and route performance
+
+- Made Help readable, linkable and recoverable; used the same safe renderer
+  for contextual Help, knowledge and the authorized authoring preview.
+- Separated knowledge reading and editing and deferred secondary route code.
+- Validated production-build Help/knowledge behavior and measured ticket/admin
+  entry before and after without changing API or publication policy.
+
 ## 2026-12-01 — report and daily workflow UX
 
 - Validated report dates, kept exported CSV and displayed data aligned, and

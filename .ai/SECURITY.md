@@ -511,8 +511,9 @@ source key/checksum and never overwrite existing runtime content.
 GOAL-047 authoring, preview, publishing, restore, unpublish and export are
 Platform Admin-only and audited. A preview is available only to that role;
 public/user discovery still uses the published-and-audience query. The Help
-reader renders Markdown as escaped text rather than injected HTML, so Help
-authors cannot introduce executable markup through content.
+reader, contextual Help, knowledge article and admin preview render a
+limited set of structural elements as React nodes. All article text is
+escaped; author markup never turns into HTML, images or automatic links.
 
 GOAL-056 keeps Help global and Platform-owned. Its contextual feature/route
 registry is allowlisted server-side; it exposes neither tenant data nor any
