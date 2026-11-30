@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-12-01 — UX remediation P0 implemented locally
+
+Ticket destination and attachment boundaries, recovery after partial upload
+failure, and Assist conversation selection/refresh guards are implemented.
+No API or product schema change. Web88, API214 (2 optional skips), both
+typechecks/builds and the local headless four-width P0 fixture pass.
+Migration rehearsal86 and isolated DB cleanup pass. Preview acceptance is not claimed.
+See docs/UX_SAFETY_P0_20261201.md.
+
 ## 2026-11-30 — Application-wide input direction published
 
 161 editable controls annotated across31 Web/Operations files: technical/numeric

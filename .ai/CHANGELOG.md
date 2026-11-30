@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — UX remediation P0
+
+- Distinguished public replies from internal notes and removed file selection
+  and upload from note submission; kept separate channel drafts.
+- Preserved failed files after ticket or reply commit for attachment-only
+  recovery. Guarded Assist selection and reported refresh failure separately
+  from committed mutations.
+- Added asynchronous regressions and a headless Browser fixture; reused the
+  project's disposable loopback migration/test runner for release verification.
+
 ## 2026-10-27 — GOAL-070 implemented / Preview accepted
 
 - Added membership-independent applicant route/entry, honest delivery states and

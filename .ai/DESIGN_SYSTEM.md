@@ -1,5 +1,11 @@
 # Jupiter Design System V2
 
+Ticket replies label their audience at the point of writing. Internal notes
+have no attachment control; public attachment retries are secondary actions
+and never repeat a submitted ticket or reply. Assist identifies the selected
+organization and ticket above its composer, with separate loading, refresh
+error and mutation outcome messages.
+
 Admin/settings action groups use8px horizontal/vertical gap with wrapping; shared
 groups cover inline/table/member/button-row/dialog/appearance-preview controls.
 Legacy adjacent buttons/semantic button-links receive logical RTL-safe spacing

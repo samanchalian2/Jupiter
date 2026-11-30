@@ -1,17 +1,123 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import type { Actor } from './App';
 import { request } from './App';
 import { assistStates } from './AssistRouting';
+import { createLatestResultGuard } from './workspaceState';
+import { readAssistConversation } from './assistConversation';
 
 type Case={id:string;organization_name:string;ticket_number:number;status:string};
 type Message={id:string;body:string;author_display_name:string;created_at:string};
+type Conversation={id:string;ticket:{title:string;description:string};messages:Message[]};
+const base='/platform/assist/platform/cases';
+
 export function AssistCaseWorkspace({actor}:{actor:Actor}) {
-  const [cases,setCases]=useState<Case[]>([]),[selected,setSelected]=useState(''),[ticket,setTicket]=useState<{title:string;description:string}|null>(null),[messages,setMessages]=useState<Message[]>([]),[body,setBody]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const load=async()=>setCases(await request('/platform/assist/platform/cases',actor.session,actor.organizationId) as Case[]);
-  useEffect(()=>{setSelected('');setTicket(null);setMessages([]);setBody('');void load().catch(()=>setError('دریافت صف ژوپیتر ناموفق بود.'));},[actor.session.accessToken,actor.organizationId]);
-  async function open(id:string){setTicket(null);setMessages([]);setError('');setBody('');setSelected(id);try{const[t,m]=await Promise.all([request(`/platform/assist/platform/cases/${id}/ticket`,actor.session,actor.organizationId),request(`/platform/assist/platform/cases/${id}/messages`,actor.session,actor.organizationId)]);setTicket(t as {title:string;description:string});setMessages(m as Message[]);}catch{setError('دسترسی فعلی این پرونده موجود نیست؛ پذیرش و مجوز زمان‌دار را بررسی کنید.');}}
-  async function accept(id:string){setBusy(true);setError('');try{await request(`/platform/assist/platform/cases/${id}/accept`,actor.session,actor.organizationId,{method:'POST',body:'{}'});await load();await open(id);}catch{setError('پذیرش انجام نشد؛ کارشناس فعال، ظرفیت و دسترسی پرونده را بررسی کنید.');}finally{setBusy(false);}}
-  async function reply(event:FormEvent){event.preventDefault();setBusy(true);setError('');try{await request(`/platform/assist/platform/cases/${selected}/messages`,actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({body})});await open(selected);}catch{setError('پاسخ ارسال نشد؛ متن و مجوز فعلی را بررسی کنید.');}finally{setBusy(false);}}
-  async function complete(){setBusy(true);setError('');try{await request(`/platform/assist/platform/cases/${selected}/state`,actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({status:'COMPLETED'})});setSelected('');setTicket(null);setMessages([]);await load();}catch{setError('پایان رسیدگی ثبت نشد.');}finally{setBusy(false);}}
-  return <section className="assist-case-workspace"><h4>صف رسیدگی تیم ژوپیتر</h4><p className="hint">فقط کارشناس ثبت‌شده و دارای مجوز می‌تواند پرونده را بپذیرد و پاسخ عمومی بدهد.</p><div className="table-wrap"><table><thead><tr><th>تیکت</th><th>سازمان</th><th>وضعیت</th><th>رسیدگی</th></tr></thead><tbody>{cases.map(row=><tr key={row.id}><td>#{row.ticket_number}</td><td>{row.organization_name}</td><td>{assistStates[row.status]??row.status}</td><td><div className="inline-actions">{row.status==='QUEUED'&&<button type="button" disabled={busy} onClick={()=>void accept(row.id)}>پذیرش پرونده</button>}{['ACCEPTED','IN_PROGRESS','WAITING_FOR_ORGANIZATION'].includes(row.status)&&<button type="button" disabled={busy} onClick={()=>void open(row.id)}>بازکردن گفتگو</button>}</div></td></tr>)}</tbody></table></div>{!cases.length&&<p className="hint">پرونده‌ای در صف نیست.</p>}{error&&<p role="alert" className="error">{error}</p>}{ticket&&<div><h4>{ticket.title}</h4><p>{ticket.description}</p>{messages.map(message=><article key={message.id}><strong>{message.author_display_name}</strong><p>{message.body}</p></article>)}<form className="assist-reply-form" onSubmit={event=>void reply(event)}><label>پاسخ عمومی<textarea dir="auto" required maxLength={10000} value={body} onChange={event=>setBody(event.target.value)}/></label><div className="inline-actions"><button disabled={busy||!body.trim()}>ارسال پاسخ</button><button type="button" disabled={busy} onClick={()=>void complete()}>پایان رسیدگی ژوپیتر</button></div></form></div>}</section>;
+  return <AssistQueue key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId])} actor={actor}/>;
+}
+
+function AssistQueue({actor}:{actor:Actor}) {
+  const [cases,setCases]=useState<Case[]>([]);
+  const [selected,setSelected]=useState<Case|null>(null);
+  const [conversation,setConversation]=useState<Conversation|null>(null);
+  const [body,setBody]=useState('');
+  const [queueError,setQueueError]=useState('');
+  const [detailError,setDetailError]=useState('');
+  const [actionError,setActionError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [queueLoading,setQueueLoading]=useState(true);
+  const [detailLoading,setDetailLoading]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const queueRequest=useRef(createLatestResultGuard()).current;
+  const detailRequest=useRef(createLatestResultGuard()).current;
+  const mutation=useRef(createLatestResultGuard()).current;
+  const submitting=useRef(false);
+  const call=(path:string,init?:RequestInit)=>request(`${base}${path}`,actor.session,actor.organizationId,init);
+
+  async function load() {
+    const current=queueRequest.begin();
+    setQueueLoading(true);setQueueError('');
+    try {const rows=await call('') as Case[];if(current())setCases(rows);}
+    catch {if(current())setQueueError('دریافت صف ژوپیتر ناموفق بود.');}
+    finally {if(current())setQueueLoading(false);}
+  }
+  useEffect(()=>{
+    void load();
+    return ()=>{queueRequest.invalidate();detailRequest.invalidate();mutation.invalidate();};
+  },[]);
+
+  async function open(row:Case) {
+    setSelected(row);setConversation(null);setDetailError('');setDetailLoading(true);
+    await readAssistConversation(detailRequest,row.id,
+      id=>call(`/${id}/ticket`) as Promise<Conversation['ticket']>,
+      id=>call(`/${id}/messages`) as Promise<Message[]>,
+      setConversation,
+      ()=>setDetailError('گفتگوی این پرونده در دسترس نیست؛ مجوز فعلی را بررسی کنید یا دوباره تلاش کنید.'),
+      ()=>setDetailLoading(false),
+    );
+  }
+  async function perform(path:string,payload:object,success:string,failure:string,refresh:()=>Promise<unknown>) {
+    if(submitting.current)return;
+    submitting.current=true;
+    const current=mutation.begin();
+    setBusy(true);setActionError('');setNotice('');
+    try {
+      await call(path,{method:'POST',body:JSON.stringify(payload)});
+      if(!current())return;
+      setNotice(success);
+      await refresh();
+    } catch {if(current())setActionError(failure);}
+    finally {if(current()){submitting.current=false;setBusy(false);}}
+  }
+  function choose(row:Case) {
+    if(submitting.current)return;
+    setBody('');setActionError('');setNotice('');void open(row);
+  }
+  const active=selected&&conversation?.id===selected.id?conversation:null;
+  function accept(row:Case) {
+    return perform(`/${row.id}/accept`,{},'پرونده پذیرفته شد.','پذیرش انجام نشد؛ ظرفیت و دسترسی پرونده را بررسی کنید.',async()=>{
+      setBody('');
+      await Promise.all([load(),open(row)]);
+    });
+  }
+  function reply(event:FormEvent) {
+    event.preventDefault();
+    if(!selected||!active||!body.trim())return;
+    const row=selected;
+    return perform(`/${active.id}/messages`,{body},'پاسخ عمومی ارسال شد.','پاسخ ارسال نشد؛ متن و مجوز فعلی را بررسی کنید.',async()=>{
+      setBody('');
+      await open(row);
+    });
+  }
+  function complete() {
+    if(!active)return;
+    return perform(`/${active.id}/state`,{status:'COMPLETED'},'پایان رسیدگی ژوپیتر ثبت شد.','پایان رسیدگی ثبت نشد.',async()=>{
+      detailRequest.invalidate();setSelected(null);setConversation(null);setBody('');
+      await load();
+    });
+  }
+  return <section className="assist-case-workspace">
+    <h4>صف رسیدگی تیم ژوپیتر</h4>
+    <p className="hint">فقط کارشناس ثبت‌شده و دارای مجوز می‌تواند پرونده را بپذیرد و پاسخ عمومی بدهد.</p>
+    <div className="table-wrap" aria-busy={queueLoading}><table><thead><tr><th>تیکت</th><th>سازمان</th><th>وضعیت</th><th>رسیدگی</th></tr></thead><tbody>
+      {cases.map(row=><tr key={row.id}><td>#{row.ticket_number}</td><td>{row.organization_name}</td><td>{assistStates[row.status]??row.status}</td><td><div className="inline-actions">
+        {row.status==='QUEUED'&&<button type="button" disabled={busy||queueLoading} onClick={()=>void accept(row)}>پذیرش پرونده</button>}
+        {['ACCEPTED','IN_PROGRESS','WAITING_FOR_ORGANIZATION'].includes(row.status)&&<button type="button" aria-pressed={selected?.id===row.id} disabled={busy} onClick={()=>choose(row)}>بازکردن گفتگو</button>}
+      </div></td></tr>)}
+    </tbody></table></div>
+    {queueLoading&&<p role="status">در حال دریافت صف…</p>}
+    {!queueLoading&&!queueError&&!cases.length&&<p className="hint">پرونده‌ای در صف نیست.</p>}
+    {queueError&&<div className="inline-actions"><p role="alert" className="error">{queueError}</p><button type="button" disabled={busy} onClick={()=>void load()}>تازه‌سازی صف</button></div>}
+    {notice&&<p role="status">{notice}</p>}
+    {actionError&&<p role="alert" className="error">{actionError}</p>}
+    {selected&&<section aria-label="گفتگوی پرونده" aria-busy={detailLoading}>
+      <h4>{selected.organization_name} · تیکت <bdi dir="ltr">#{selected.ticket_number}</bdi></h4>
+      {detailLoading&&<p role="status">در حال دریافت گفتگو…</p>}
+      {detailError&&<div className="inline-actions"><p role="alert" className="error">{detailError}</p><button type="button" disabled={busy} onClick={()=>void open(selected)}>تلاش مجدد برای دریافت گفتگو</button></div>}
+      {active&&<><h5>{active.ticket.title}</h5><p>{active.ticket.description}</p>
+        {active.messages.map(message=><article key={message.id}><strong>{message.author_display_name}</strong><p>{message.body}</p></article>)}
+        <form className="assist-reply-form" onSubmit={event=>void reply(event)}>
+          <label>پاسخ عمومی<textarea dir="auto" required maxLength={10000} disabled={busy} value={body} onChange={event=>setBody(event.target.value)}/></label>
+          <div className="inline-actions"><button disabled={busy||!body.trim()}>ارسال پاسخ</button><button type="button" disabled={busy} onClick={()=>void complete()}>پایان رسیدگی ژوپیتر</button></div>
+        </form></>}
+    </section>}
+  </section>;
 }

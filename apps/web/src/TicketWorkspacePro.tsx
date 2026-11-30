@@ -37,7 +37,11 @@ const priorityLabels: Record<string, string> = {
   URGENT: "فوری",
 };
 
-export function TicketWorkspacePro({
+export function TicketWorkspacePro({actor,staff}:{actor:Actor;staff:boolean}) {
+  return <ScopedTicketWorkspace key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId,staff])} actor={actor} staff={staff}/>;
+}
+
+function ScopedTicketWorkspace({
   actor,
   staff,
 }: {
@@ -50,10 +54,16 @@ export function TicketWorkspacePro({
     ["ORG_ADMIN", "SUPERVISOR"].includes(role),
   );
   const ticketId = location.pathname.match(/^\/tickets\/([^/]+)$/)?.[1];
+  const currentTicketRoute=useRef(ticketId);
+  currentTicketRoute.current=ticketId;
   const storageKey = ticketFilterStorageKey(actor.session.user.id, actor.organizationId, actor.membership.workspace_type, staff);
   const queueGuard=useRef(createLatestResultGuard());
   const ticketGuard=useRef(createLatestResultGuard());
-  useEffect(()=>()=>{queueGuard.current.invalidate();ticketGuard.current.invalidate();},[]);
+  const liveWorkspace=useRef(true);
+  useEffect(()=>{
+    liveWorkspace.current=true;
+    return ()=>{liveWorkspace.current=false;queueGuard.current.invalidate();ticketGuard.current.invalidate();};
+  },[]);
   const savedFilters = () => {
     try {
       return JSON.parse(
@@ -79,10 +89,12 @@ export function TicketWorkspacePro({
   const [checked, setChecked] = useState<string[]>([]);
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [loading, setLoading] = useState(false);
+  const [detailResult,setDetailResult]=useState<{id:string;error?:string}|null>(null);
   const [error, setError] = useState("");
   const [composerOpen, setComposerOpen] = useState(!staff || new URLSearchParams(location.search).get("compose")==="1");
   useEffect(()=>{if(new URLSearchParams(location.search).get("compose")==="1")setComposerOpen(true);},[location.search]);
   const [notice, setNotice] = useState("");
+  const [failedAttachment,setFailedAttachment]=useState<{ticketId:string;file:File}|null>(null);
   const [pendingBulk, setPendingBulk] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersCloseRef = useRef<HTMLButtonElement>(null);
@@ -131,15 +143,17 @@ export function TicketWorkspacePro({
       setSelected(null);
       return;
     }
-    setLoading(true);
     request(`/tickets/${ticketId}`, actor.session, actor.organizationId)
-      .then((value) => {if(current())setSelected(value as Ticket);})
-      .catch((cause) => {
-        if(!current())return;
-        setError(cause instanceof Error ? cause.message : "تیکت پیدا نشد.");
-        setSelected(null);
+      .then((value) => {
+        if(!current()||currentTicketRoute.current!==ticketId)return;
+        setSelected(value as Ticket);
+        setDetailResult({id:ticketId});
       })
-      .finally(() => {if(current())setLoading(false);});
+      .catch((cause) => {
+        if(!current()||currentTicketRoute.current!==ticketId)return;
+        setDetailResult({id:ticketId,error:cause instanceof Error ? cause.message : "تیکت پیدا نشد."});
+        setSelected(null);
+      });
   };
   useEffect(() => {
     loadQueue();
@@ -178,8 +192,10 @@ export function TicketWorkspacePro({
     navigate("/tickets");
     setSelected(null);
   };
-  const onCreated = (id: string, message?: string) => {
+  const onCreated = (id: string, message?: string, failedFile?:File) => {
+    if(!liveWorkspace.current)return;
     setNotice(message ?? "درخواست ثبت شد.");
+    setFailedAttachment(failedFile?{ticketId:id,file:failedFile}:null);
     setComposerOpen(false);
     loadQueue();
     navigate(`/tickets/${id}?tab=conversation`);
@@ -248,27 +264,31 @@ export function TicketWorkspacePro({
   if (ticketId)
     return (
       <section className="ticket-route-page">
-        {loading && !selected ? (
+        {selected?.id!==ticketId && detailResult?.id!==ticketId ? (
           <div className="ticket-detail-loading" aria-busy="true">
             در حال دریافت جزئیات تیکت…
           </div>
-        ) : selected ? (
+        ) : selected?.id===ticketId ? (
           <TicketDetailPro
+            key={ticketId}
             actor={actor}
             ticket={selected}
             staff={staff}
             manager={manager}
             onBack={back}
             onRefresh={() => {
+              if(!liveWorkspace.current||currentTicketRoute.current!==ticketId)return;
               loadTicket();
               loadQueue();
             }}
             initialNotice={notice}
+            initialFailedFile={failedAttachment?.ticketId===ticketId?failedAttachment.file:undefined}
+            onClearInitialFailedFile={()=>setFailedAttachment(value=>value?.ticketId===ticketId?null:value)}
           />
         ) : (
           <EmptyState
             title="تیکت در دسترس نیست"
-            body={error || "این تیکت وجود ندارد یا اجازه مشاهده آن را ندارید."}
+            body={detailResult?.error || "این تیکت وجود ندارد یا اجازه مشاهده آن را ندارید."}
             action={
               <Button type="button" onClick={back}>
                 بازگشت به تیکت‌ها

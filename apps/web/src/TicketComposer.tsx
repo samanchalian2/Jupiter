@@ -20,12 +20,13 @@ const phaseLabels:Record<Exclude<PipelinePhase,''>,string>={UPLOADING:'در حا
 function formatDuration(seconds:number) { const safe=Math.min(60,Math.max(0,Math.floor(seconds))); return `${String(Math.floor(safe/60)).padStart(2,'0')}:${String(safe%60).padStart(2,'0')}`; }
 function extension(contentType:string) { return contentType==='audio/wav'?'wav':contentType==='audio/ogg'?'ogg':contentType==='audio/mp4'?'mp4':'webm'; }
 
-export function TicketComposer({ actor, onCreated, onCancelled }: { actor:Actor; onCreated:(ticketId:string,notice?:string)=>void; onCancelled:()=>void }) {
+export function TicketComposer({ actor, onCreated, onCancelled }: { actor:Actor; onCreated:(ticketId:string,notice?:string,failedFile?:File)=>void; onCancelled:()=>void }) {
   const [catalogs,setCatalogs]=useState<{departments:Catalog[];categories:Catalog[];subcategories:Catalog[];locations:Catalog[];disciplines:Catalog[]}>({departments:[],categories:[],subcategories:[],locations:[],disciplines:[]});
   const [customFields,setCustomFields]=useState<CustomField[]>([]);
   const [tagVocabulary,setTagVocabulary]=useState<TicketTag[]>([]);
   const [supportTeam,setSupportTeam]=useState<SupportTeam>('ORGANIZATION');
   const submissionRef=useRef<{key:string;payload:string}|null>(null);
+  const savingTicket=useRef(false);
   const [form,setForm]=useState<TicketFormState>(initialForm);
   const [messageDraft,setMessageDraft]=useState('');
   const [customTagDraft,setCustomTagDraft]=useState('');
@@ -175,7 +176,9 @@ export function TicketComposer({ actor, onCreated, onCancelled }: { actor:Actor;
   };
 
   const saveTicket=async()=>{
-    if(recordingActive){setError('ابتدا ضبط صدا را متوقف کنید.');return;}setSubmitBusy(true);setError('');
+    if(savingTicket.current)return;
+    if(recordingActive){setError('ابتدا ضبط صدا را متوقف کنید.');return;}
+    savingTicket.current=true;setSubmitBusy(true);setError('');
     try{
       const usableIntake=intake&&!processingStatuses.has(intake.status)?intake.id:undefined;
       if(recording)throw new Error('برای ثبت صدای ضبط‌شده، ابتدا پیام را ارسال کنید یا صدا را حذف کنید.');
@@ -184,9 +187,14 @@ export function TicketComposer({ actor, onCreated, onCancelled }: { actor:Actor;
       const fingerprint=JSON.stringify({...payload,secondaryProposalIds});
       if(!submissionRef.current||submissionRef.current.payload!==fingerprint)submissionRef.current={key:idempotencyKey(),payload:fingerprint};
       const headers={'idempotency-key':submissionRef.current.key};
-      if(secondaryProposalIds.length){const result=await request('/tickets/intake-batches',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify({...payload,secondaryProposalIds})}) as {primary:{id:string;ticketNumber:number};secondary:Array<{ticketNumber:number}>};let notice=`${1+result.secondary.length} درخواست با موفقیت ثبت شد.`;if(file){try{await upload(result.primary.id,file);}catch{notice+=' پیوست فقط برای درخواست اصلی بارگذاری نشد.';}}onCreated(result.primary.id,notice);}
-      else {const draft=await request('/tickets/requests',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify(payload)}) as {id:string};let notice='درخواست شما با موفقیت ثبت شد.';if(file){try{await upload(draft.id,file);}catch{notice='درخواست ثبت شد، اما پیوست بارگذاری نشد؛ می‌توانید آن را در جزئیات تیکت دوباره اضافه کنید.';}}onCreated(draft.id,notice);}
-    }catch(cause){setError(cause instanceof Error?cause.message:'ثبت درخواست ناموفق بود.');}finally{setSubmitBusy(false);}
+      const created=secondaryProposalIds.length
+        ? await request('/tickets/intake-batches',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify({...payload,secondaryProposalIds})}).then((value:{primary:{id:string};secondary:unknown[]})=>({id:value.primary.id,count:1+value.secondary.length}))
+        : await request('/tickets/requests',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify(payload)}).then((value:{id:string})=>({id:value.id,count:1}));
+      let failedFile:File|undefined;
+      if(file){try{await upload(created.id,file);}catch{failedFile=file;}}
+      const notice=created.count===1?'درخواست شما ثبت شد.':`${created.count.toLocaleString('fa-IR')} درخواست ثبت شد.`;
+      onCreated(created.id,notice+(failedFile?' پیوست درخواست بارگذاری نشد.':''),failedFile);
+    }catch(cause){setError(cause instanceof Error?cause.message:'ثبت درخواست ناموفق بود.');}finally{savingTicket.current=false;setSubmitBusy(false);}
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
