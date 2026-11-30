@@ -26,3 +26,17 @@ Old hashed assets retained. No API restart, database, credential, other tenant,
 Arandi or theme setting mutation. Current JS index-CdSpZHG1.js and CSS
 index-DA60gcGl.css. Screenshot output/login-presentation-20261130.jpg contains
 synthetic non-secret values only. Temporary tabs/local Vite stopped/closed.
+
+## Registration follow-up
+
+PublicRegistration email, password and confirmation explicit dir=ltr/class and
+semantic public-form rule forces left alignment. Existing registration has no
+separate username field; email remains identifier. autocomplete=username controls
+are covered by the same CSS without adding identity fields or API contracts.
+Persian real name remains RTL. Added rendered-markup/CSS regression2 tests;
+Web81/18 files, typecheck/build PASS. Actual public main Browser computed
+email/password/confirmation=ltr/left, real name=rtl/start. Only synthetic email
+typed; account not submitted, password not entered, temporary tab closed.
+Preview/main Web-only backups registration-ltr-before-20261130.tar in the same
+Jupiter backup directories. JS index-Dcwwr1AX.js, CSS index-jMZ7Y5Q3.css.
+No API restart/DB/Arandi changes. git diff --check PASS.

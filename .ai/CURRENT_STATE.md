@@ -1,5 +1,13 @@
 # Current State
 
+## 2026-11-30 — Registration credentials LTR published
+
+Public registration email/password/confirmation LTR and left aligned; name remains
+RTL. No new username field or API/identity change. Public username controls also
+covered by semantic autocomplete selector. Web81/typecheck/build pass. Actual
+main Browser computed all3 ltr/left, name rtl; no form submitted. Preview/main
+Web-only backup/release completed. See docs/LOGIN_PRESENTATION_20261130.md.
+
 ## 2026-11-30 — Login LTR and secondary hover published
 
 Login username/password contents explicit LTR/left aligned, Persian labels RTL.

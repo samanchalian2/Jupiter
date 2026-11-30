@@ -1425,3 +1425,8 @@ LTR/left-aligned credential values (masked/revealed password), no username
 auto-capitalization/spellcheck. Secondary login interaction stays soft, including
 password/theme icons, leaving primary action palette unchanged. Web79 and
 typecheck/build pass; Preview/main Web-only release and live Browser checks.
+# 2026-11-30 — Registration credential alignment
+
+Email/password/confirmation explicit LTR/left, Persian name unchanged. Existing
+registration uses email as identifier; no username field invented. Web81 and
+typecheck/build pass; Preview/main Web-only published and Browser verified.

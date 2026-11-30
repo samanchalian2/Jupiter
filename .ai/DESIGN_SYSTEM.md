@@ -368,6 +368,8 @@ Login credential values explicitly use LTR/left alignment, independent of Persia
 RTL labels. Login secondary/register/link and icon hover/focus/active remain on
 soft brand surfaces with text-primary foreground, never mimic the filled primary
 login CTA. Preserve visible focus outline and current palette.
+Public registration email, password/confirmation and autocomplete=username inputs
+also use LTR/left alignment. Real-name fields and Persian labels remain RTL.
 
 Use a compact native radio group labelled «رسیدگی توسط», default organization
 team. Jupiter remains visible when disabled, with readable inline reason rather

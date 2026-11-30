@@ -1,5 +1,9 @@
 # Next Task
 
+2026-11-30 registration LTR follow-up COMPLETE:81 Web tests/typecheck/build,
+Preview/main Web-only deployment and actual computed browser alignment verified.
+No account created or API/DB mutation. Await owner feedback.
+
 2026-11-30 login presentation maintenance COMPLETE: Preview/main Web release,
 79 tests/typecheck/build and live browser LTR/hover/focus pass. No new Goal.
 Await owner feedback; unrelated dirty gateway/training edits preserved.
