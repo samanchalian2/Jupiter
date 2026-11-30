@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 — integrated UX Web published
+
+- Preview authenticated admin and independent real role fixture passed; copied
+  the same Web build to main with verified assets and protected backups.
+- No shared service, application API, production data or schema was changed.
+- Recorded test coverage and remaining manual/Preview acceptance boundaries.
+
 ## 2026-12-01 — Help, knowledge and route performance
 
 - Made Help readable, linkable and recoverable; used the same safe renderer

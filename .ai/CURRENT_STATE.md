@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-12-01 — integrated UX Web release on Preview and main
+
+Same verified index and 31 assets on both edges; Web-only publish, scoped
+backups and no co-host service changes. Preview actual Platform/organization
+admin browser acceptance and main anonymous TLS/browser smoke passed.
+Real disposable browser acceptance exercised additional roles. API214/Web95/
+Console38; lint, typecheck, builds and86 migration rehearsal/cleanup passed.
+Evidence and remaining human/live checks: docs/UX_RELEASE_20261201.md.
+
 ## 2026-12-01 — Help and performance remediation implemented locally
 
 Structured safe Help/knowledge reader, role-scoped authoring, searchable deep

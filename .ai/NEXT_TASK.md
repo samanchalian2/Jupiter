@@ -2,12 +2,12 @@
 
 ## Active — approved Jupiter UX remediation roadmap
 
-P0 safety, P1 admin/workflow and P2 Help/performance are implemented locally.
-Next execution: authenticated Preview and multi-role release sweep, final gates
-and scoped publication. No main publication before Preview passes. Preserve
-tenant data and co-hosted Arandi; deploy Web only. Evidence:
-docs/UX_SAFETY_P0_20261201.md, docs/UX_ADMIN_LAYOUT_20261201.md,
-docs/UX_WORKFLOW_20261201.md and docs/UX_HELP_PERFORMANCE_20261201.md.
+P0/P1/P2 Web is published on Preview and main after authenticated admin Preview,
+disposable real multi-role/browser acceptance and full release gates.
+Next: close the remaining acceptance evidence (human assistive-technology and
+task usability checks; wider live Preview roles using safe fixtures; external
+services if controlled test accounts are available). Do not use tenant data,
+create live payments or modify the co-host. See docs/UX_RELEASE_20261201.md.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;

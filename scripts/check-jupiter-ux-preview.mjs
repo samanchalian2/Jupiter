@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+const require=createRequire(new URL('../observability/server/package.json',import.meta.url));
+const {chromium}=require('playwright');
+const mode=process.argv[2]??'preview';
+assert.ok(['preview','main-public'].includes(mode),'Unsupported acceptance target');
+const origin=mode==='main-public'?'https://jupiter.arandi.io':'http://172.20.190.16:8088';
+const widths=[375,768,1024,1440];
+let browser;
+try{
+  browser=await chromium.launch({channel:process.env.JUPITER_TEST_BROWSER_CHANNEL??'msedge',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:950}});
+  const page=await context.newPage();
+  page.setDefaultTimeout(15000);
+  const failures=[];
+  page.on('pageerror',error=>failures.push(error.name));
+  const check=async(path,ready)=>{
+    await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+    await ready().first().waitFor();
+    const sizes=[];
+    for(const width of widths){
+      await page.setViewportSize({width,height:950});
+      const state=await page.evaluate(()=>({direction:getComputedStyle(document.documentElement).direction,width:document.documentElement.scrollWidth}));
+      assert.equal(state.direction,'rtl');
+      assert.ok(state.width<=width,`Horizontal overflow at ${width} on ${path.replace(/\/o\/[^/]+/,'/o/{slug}')}: ${state.width}`);
+      sizes.push(width);
+    }
+    console.log(JSON.stringify({route:path.replace(/\/o\/[^/]+/,'/o/{slug}'),widths:sizes,rtl:true,overflow:false}));
+  };
+  if(mode==='main-public'){
+    await check('/',()=>page.getByRole('button',{name:'ورود به سامانه',exact:true}));
+    await check('/platform',()=>page.getByRole('button',{name:'ورود به سامانه',exact:true}));
+    await page.getByRole('button',{name:'ساخت حساب کاربری',exact:true}).click();
+    await page.locator('input[type=email]').waitFor();
+    assert.deepEqual(failures,[]);
+    console.log(JSON.stringify({mainPublic:true,validTLS:true,registrationForm:true,authenticated:false}));
+  }else{
+  const store=await readFile(new URL('../securedata/secureinfo.md',import.meta.url),'utf8');
+  const entry=/^Username:[ \t]*admin@jupiter\.local[ \t]*\r?\nPassword:[ \t]*([^\r\n]+)/m.exec(store);
+  if(!entry)throw new Error('Protected Preview login entry unavailable');
+  const password=entry[1].trim().replace(/^`|`$/g,'');
+  await check('/platform',()=>page.getByRole('button',{name:'ورود به سامانه',exact:true}));
+  const username=page.locator('input[autocomplete="username"]');
+  const secret=page.locator('input[autocomplete="current-password"]');
+  assert.equal(new URL(page.url()).origin,origin);
+  await username.fill('admin@jupiter.local');
+  await secret.fill(password);
+  const login=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/auth/login');
+  await page.getByRole('button',{name:'ورود به سامانه',exact:true}).click();
+  const auth=await login;
+  assert.ok(auth.ok(),`Preview login failed (HTTP ${auth.status()})`);
+  const session=await auth.json();
+  assert.equal(session.user?.platformAdmin,true);
+  const summaries=(session.user.memberships??[]).map(({workspace_type,organization_status,role_codes})=>({workspace_type,organization_status,role_codes}));
+  console.log(JSON.stringify({actualLocalLogin:true,platformAdmin:true,memberships:summaries}));
+  try{
+    await check('/platform?section=applications',()=>page.getByRole('heading',{name:'صف درخواست‌های سازمان'}));
+    await check('/platform?section=orgs',()=>page.getByRole('heading',{name:'فهرست فضاهای کاری'}));
+    await page.setViewportSize({width:375,height:950});
+    const create=page.getByRole('button',{name:'ساخت سازمان',exact:true});
+    await create.click();
+    const modal=page.getByRole('dialog',{name:'ساخت سازمان',exact:true});
+    await modal.waitFor();
+    assert.equal(await modal.evaluate(element=>element.matches(':modal')&&element.contains(document.activeElement)),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await create.evaluate(element=>element===document.activeElement),true);
+    const drawer=page.getByRole('button',{name:'بازکردن منو',exact:true});
+    await drawer.focus();await page.keyboard.press('Enter');
+    const bounds=await page.getByRole('dialog',{name:'منوی اصلی'}).boundingBox();
+    assert.ok(bounds&&Math.abs(bounds.x+bounds.width-375)<2);
+    await page.keyboard.press('Escape');
+    assert.equal(await drawer.evaluate(element=>element===document.activeElement),true);
+    console.log(JSON.stringify({keyboard:'Enter/Escape',rightDrawer:true,adminDialogFocusRestore:true}));
+    await check('/platform?section=users',()=>page.getByRole('heading',{name:'کاربران پلتفرم'}));
+    await check('/platform?section=commercial&area=assist',()=>page.getByRole('heading',{name:'صف رسیدگی تیم ژوپیتر'}));
+    await check('/platform?section=help',()=>page.getByRole('heading',{name:'راهنمای محصول'}));
+    const tenant=(session.user.memberships??[]).find(m=>m.organization_slug&&m.workspace_type!=='PERSONAL'&&m.organization_status==='active'&&m.role_codes.includes('ORG_ADMIN'));
+    const owner=tenant?.role_codes.includes('ORG_OWNER');
+    if(tenant){
+      const base='/o/'+encodeURIComponent(tenant.organization_slug);
+      await check(base+'/admin/members',()=>page.getByRole('heading',{name:'اعضای سازمان'}));
+      await check(base+'/admin/automation',()=>page.getByRole('heading',{name:'سیاست‌های SLA'}));
+      await check(base+'/admin/directory',()=>page.getByRole('heading',{name:'Connector Active Directory'}));
+      await check(base+'/tickets',()=>page.getByRole('heading',{name:'مدیریت تیکت‌ها'}));
+      await check(base+'/reports',()=>page.getByRole('heading',{name:'عملکرد خدمات'}));
+      await check(base+'/knowledge',()=>page.getByRole('heading',{name:'مقاله‌های سازمان'}));
+      await check(base+'/help',()=>page.getByRole('heading',{name:'راهنمای ژوپیتر'}));
+      if(owner)await check(base+'/admin/commercial',()=>page.getByRole('heading',{name:'سهمیه و پشتیبانی'}));
+    }
+    const personal=(session.user.memberships??[]).find(m=>m.workspace_type==='PERSONAL'&&m.organization_status==='active');
+    if(personal)await check('/personal/tickets',()=>page.getByRole('heading',{name:'درخواست‌های من'}));
+    assert.deepEqual(failures,[]);
+  }finally{
+    const out=await page.evaluate(async()=>{
+      const response=await fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'});
+      sessionStorage.removeItem('jupiter.session');
+      return response.ok;
+    }).catch(()=>false);
+    console.log(JSON.stringify({testSessionRevoked:out,customerWrites:0}));
+    await context.close();
+  }
+  }
+}finally{await browser?.close();}
