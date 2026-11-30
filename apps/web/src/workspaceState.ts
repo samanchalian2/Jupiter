@@ -16,3 +16,15 @@ export function summarizeSetupSteps(states: Record<string,string>, steps: {key:s
   const skipped=steps.filter(step=>step.optional&&states[step.key]==='SKIPPED').length;
   return {completed,skipped,pending:steps.length-completed-skipped,total:steps.length};
 }
+
+export function filterOrganizationMembers<T extends {display_name:string;email?:string|null;username?:string|null;status:string;roles?:string[]}>(
+  members:T[], filters:{query:string;status:string;role:string},
+) {
+  const normalize=(text:string)=>text.normalize('NFKC').replaceAll('ي','ی').replaceAll('ك','ک').toLocaleLowerCase('fa-IR');
+  const query=normalize(filters.query.trim());
+  return members.filter(member=>
+    (!filters.status||member.status===filters.status)&&
+    (!filters.role||member.roles?.includes(filters.role))&&
+    (!query||[member.display_name,member.email,member.username].some(value=>normalize(value??'').includes(query))),
+  );
+}

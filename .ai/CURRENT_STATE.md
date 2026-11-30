@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-12-01 — administrative UX layout implemented locally
+
+Platform Applications, Organizations, organization Members and SLA now use
+list-first tasks with separate editors. Existing mobile drawer is right-side
+and modal. Web89, focused API19, 86 migration rehearsal/cleanup, Web build
+and typecheck, and local synthetic Browser at 320/375/768/1024/1440 pass.
+Before/after evidence and limitations: docs/UX_ADMIN_LAYOUT_20261201.md.
+No Preview/main release claimed.
+
 ## 2026-12-01 — UX remediation P0 implemented locally
 
 Ticket destination and attachment boundaries, recovery after partial upload

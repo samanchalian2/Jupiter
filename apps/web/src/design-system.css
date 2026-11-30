@@ -928,3 +928,51 @@ input[dir="auto"], textarea[dir="auto"] { text-align: start; }
   > :is(button, a.ui-button) {
   margin: 0;
 }
+/* Admin task layout: panels, toolbars, forms and native overlays. */
+.admin-task-panel,
+.admin-task-dialog[open] {
+  display: grid;
+  min-inline-size: 0;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.admin-task-panel > *, .admin-task-dialog > *, .admin-task-form > * { min-inline-size: 0; }
+.admin-task-panel > :is(header, p, .platform-filter-toolbar, .table-wrap, .notice),
+.admin-task-dialog > :is(header, p, .notice) { margin-block: 0; }
+.admin-task-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  gap: 16px;
+  margin: 0;
+  align-items: start;
+}
+.admin-task-form > label { display: grid; gap: 4px; margin: 0; min-inline-size: 0; }
+.admin-task-form > label > :is(input:not([type=checkbox]), select, textarea) { width: 100%; margin: 0; }
+.admin-form-full { grid-column: 1 / -1; }
+.admin-task-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.admin-task-toolbar > label { display: grid; gap: 4px; flex: 1 1 10rem; min-inline-size: 0; margin: 0; }
+.admin-task-toolbar > label > :is(input, select) { margin: 0; }
+.admin-task-dialog {
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  inline-size: min(42rem, calc(100% - 24px));
+  max-block-size: calc(100dvh - 24px);
+  margin: auto;
+  overflow: auto;
+}
+.admin-task-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.native-confirm-dialog { margin: auto; max-block-size: calc(100dvh - 24px); overflow: auto; }
+.native-confirm-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+dialog.mobile-drawer { margin: 0 0 0 auto; border: 0; max-height: 100dvh; height: 100dvh; overflow-y: auto; color: var(--color-text-primary); }
+dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
+.admin-workspace-content > .admin-stack,
+.platform-admin-content > .admin-stack { gap: 24px; }
+.admin-task-subsection { display: grid; gap: 16px; min-inline-size: 0; }
+.admin-task-subsection > :is(h4,p,form) { margin-block: 0; }
+.admin-task-panel .table-wrap:focus-visible { outline-offset: -2px; }
+@media (max-width: 580px) {
+  .admin-task-form { grid-template-columns: minmax(0,1fr); }
+  .admin-task-toolbar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .admin-task-toolbar > :is(label:first-child, .inline-actions) { grid-column: 1 / -1; }
+}

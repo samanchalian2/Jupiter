@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — administrative UX layout
+
+- Separated list/filters, contextual review, creation, and advanced workspace
+  actions. Moved member editing out of table rows; split password from profile.
+- Split SLA policy, calendar and automatic assignment; kept the current routes,
+  permissions and palette. Native modal behavior now applies to the mobile drawer,
+  admin editors and sensitive confirmations.
+- Added four-page before/after browser fixtures and membership filter coverage.
+
 ## 2026-12-01 — UX remediation P0
 
 - Distinguished public replies from internal notes and removed file selection

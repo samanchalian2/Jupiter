@@ -1,14 +1,16 @@
 import { SlaPolicyEditor } from './SlaPolicyEditor';
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { BadgeDollarSign, BookOpenCheck, Cable, Clock3, Mail, Settings2, Tags, UsersRound, Wrench } from 'lucide-react';
 import type { Actor } from './App';
 import { request } from './App';
-import { ConfirmDialog } from './ui';
+import { Button, ConfirmDialog } from './ui';
 import { OwnerCommercialDashboard } from './OwnerCommercialDashboard';
 import { ContextualHelpTrigger } from './ContextualHelp';
 import { OrganizationAppearance } from './OrganizationAppearance';
 import { OrganizationAssistSetting } from './AssistRouting';
+import { AdminDialog, AdminPanel } from './AdminLayout';
+import { createLatestResultGuard, filterOrganizationMembers } from './workspaceState';
 
 type Member = { id: string; user_id: string; email: string; username?: string; display_name: string; status: 'active' | 'inactive'; roles: string[] };
 type CatalogItem = { id: string; code: string; name: string };
@@ -40,6 +42,10 @@ const administrationGroups: { label: string; items: AdministrationItem[] }[] = [
 ] ;
 
 export function OrganizationAdminConsole({ actor }: { actor: Actor }) {
+  return <ScopedOrganizationAdmin key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId])} actor={actor}/>;
+}
+
+function ScopedOrganizationAdmin({ actor }: { actor: Actor }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [notice, setNotice] = useState('');
@@ -53,7 +59,7 @@ export function OrganizationAdminConsole({ actor }: { actor: Actor }) {
   }, [activeItem.path, location.pathname, navigate]);
 
   return <section className="page admin-console">
-    <div className="page-intro admin-workspace-intro"><div><p className="eyebrow">مدیریت سازمان</p><h2>{activeItem.label}</h2><p>تنظیمات و عملیات سازمان را در بخش مرتبط مدیریت کنید.</p></div></div>
+    <div className="page-intro admin-workspace-intro"><div><p className="eyebrow">مدیریت سازمان · <bdi>{actor.membership.organization_name??'سازمان'}</bdi></p><h2>{activeItem.label}</h2></div></div>
     <div className="admin-mobile-selector">
       <label>بخش مدیریت سازمان
         <select value={activeItem.path} onChange={(event) => { setNotice(''); navigate(event.target.value); }}>
@@ -72,8 +78,13 @@ export function OrganizationAdminConsole({ actor }: { actor: Actor }) {
         {['catalog','vocabulary','teams','settings','extensions'].includes(tab) && <ContextualHelpTrigger actor={actor} relatedFeature="TICKET_CONFIGURATION" label="راهنمای تنظیمات تیکت"/>}
         {tab === 'automation' && <ContextualHelpTrigger actor={actor} relatedFeature="SLA_ADMINISTRATION" label="راهنمای SLA و تقویم کاری"/>}
         {tab === 'commercial' && <ContextualHelpTrigger actor={actor} relatedFeature="COMMERCIAL_DASHBOARD" label="راهنمای سهمیه و پشتیبانی"/>}
-        {tab === 'members' && <><MembersPanel actor={actor} onNotice={setNotice}/><CsvMemberImport actor={actor} onNotice={setNotice}/></>}
-        {tab === 'directory' && <><DirectoryConnectorControlPanel actor={actor} onNotice={setNotice}/><DirectoryOperationalPanel actor={actor}/><DirectoryPolicyControls actor={actor}/><DirectoryRunHistory actor={actor}/></>}
+        {tab === 'members' && <MembersPanel actor={actor} onNotice={setNotice}/>}
+        {tab === 'directory' && <div className="admin-stack">
+          <DirectoryConnectorControlPanel actor={actor} onNotice={setNotice}/>
+          <DirectoryOperationalPanel actor={actor}/>
+          <details className="card admin-task-panel"><summary>تنظیمات پیشرفته: دامنه و نگاشت نقش‌ها</summary><DirectoryPolicyControls actor={actor}/></details>
+          <details className="card admin-task-panel"><summary>تاریخچه همگام‌سازی و تعارض‌ها</summary><DirectoryRunHistory actor={actor}/></details>
+        </div>}
         {tab === 'catalog' && <CatalogPanel actor={actor} onNotice={setNotice}/>}
         {tab === 'vocabulary' && <VocabularyPanel actor={actor} onNotice={setNotice}/>}
         {tab === 'teams' && <TeamsPanel actor={actor} onNotice={setNotice}/>}
@@ -101,23 +112,125 @@ function CsvMemberImport({actor,onNotice}:{actor:Actor;onNotice:(message:string)
 
 function DirectoryConnectorPanel({actor,onNotice}:{actor:Actor;onNotice:(message:string)=>void}) { const [connectors,setConnectors]=useState<{id:string;display_name:string;status:'UNPAIRED'|'PAIRED'|'REVOKED';paired_at:string|null;last_seen_at:string|null}[]>([]);const [displayName,setDisplayName]=useState('');const [pairing,setPairing]=useState<{connectorId:string;pairingCode:string;expiresAt:string}|null>(null);const [revokeTarget,setRevokeTarget]=useState<{id:string;display_name:string}|null>(null);const [error,setError]=useState('');const load=async()=>{try{setConnectors(await request('/directory/connectors',actor.session,actor.organizationId) as typeof connectors);}catch(cause){setError(cause instanceof Error?cause.message:'دریافت اتصال‌های دایرکتوری ناموفق بود.');}};useEffect(()=>{void load();},[actor.organizationId]);const create=async(event:FormEvent)=>{event.preventDefault();try{await request('/directory/connectors',actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({displayName})});setDisplayName('');onNotice('اتصال دایرکتوری ایجاد شد؛ اکنون کد جفت‌سازی بسازید.');await load();}catch(cause){setError(cause instanceof Error?cause.message:'ساخت اتصال ناموفق بود.');}};const issue=async(id:string)=>{try{setPairing(await request(`/directory/connectors/${id}/pairings`,actor.session,actor.organizationId,{method:'POST'}) as typeof pairing);onNotice('کد جفت‌سازی فقط برای راه‌اندازی محلی نمایش داده می‌شود.');await load();}catch(cause){setError(cause instanceof Error?cause.message:'صدور کد جفت‌سازی ناموفق بود.');}};const revoke=async()=>{if(!revokeTarget)return;try{await request(`/directory/connectors/${revokeTarget.id}/revoke`,actor.session,actor.organizationId,{method:'POST'});setRevokeTarget(null);setPairing(null);onNotice('هویت دستگاه لغو شد و اتصال دیگر دسترسی ندارد.');await load();}catch(cause){setError(cause instanceof Error?cause.message:'لغو اتصال ناموفق بود.');}};const status=(value:string)=>value==='PAIRED'?'متصل':value==='REVOKED'?'لغوشده':'در انتظار جفت‌سازی';return <><section className="card"><div className="ui-section-header"><div><h3>اتصال Active Directory</h3><p className="hint">در این مرحله فقط اتصال و جفت‌سازی امن مدیریت می‌شود؛ همگام‌سازی کاربران در نسخهٔ بعد فعال می‌شود.</p></div><button type="button" className="secondary" onClick={()=>void load()}>تازه‌سازی</button></div><form onSubmit={create} className="inline-actions"><label>نام اتصال<input dir="auto" value={displayName} onChange={event=>setDisplayName(event.target.value)} placeholder="مثلاً دفتر مرکزی" maxLength={120} required/></label><button>ایجاد اتصال</button></form>{error&&<p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>نام</th><th>وضعیت</th><th>آخرین اتصال</th><th>عملیات</th></tr></thead><tbody>{connectors.map(connector=><tr key={connector.id}><td>{connector.display_name}</td><td><span className={`status-pill ${connector.status==='PAIRED'?'active':'inactive'}`}>{status(connector.status)}</span></td><td>{connector.last_seen_at?new Date(connector.last_seen_at).toLocaleString('fa-IR'):'—'}</td><td className="table-actions">{connector.status!=='REVOKED'&&<button type="button" className="secondary" onClick={()=>void issue(connector.id)}>کد جفت‌سازی</button>}{connector.status!=='REVOKED'&&<button type="button" className="secondary" onClick={()=>setRevokeTarget(connector)}>لغو دستگاه</button>}</td></tr>)}{!connectors.length&&<tr><td colSpan={4}>اتصالی ثبت نشده است.</td></tr>}</tbody></table></div></section>{pairing&&<section className="card directory-pairing-code"><h3>کد جفت‌سازی موقت</h3><p className="hint">این کد را فقط در ابزار نصب‌شدهٔ سازمان وارد کنید. پس از جفت‌سازی یا پایان مهلت، دیگر قابل استفاده نیست.</p><code dir="ltr">{pairing.pairingCode}</code><p className="hint">اعتبار تا {new Date(pairing.expiresAt).toLocaleString('fa-IR')}</p><button type="button" className="secondary" onClick={()=>setPairing(null)}>بستن کد</button></section>}<ConfirmDialog open={Boolean(revokeTarget)} title="لغو هویت دستگاه" body={`دستگاه «${revokeTarget?.display_name??''}» فوراً دیگر اجازهٔ اتصال نخواهد داشت. برای اتصال دوباره، یک اتصال جدید بسازید.`} confirmLabel="لغو دستگاه" danger onConfirm={()=>void revoke()} onClose={()=>setRevokeTarget(null)}/></>; }
 
-function MembersPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: string) => void }) {
-  const [members, setMembers] = useState<Member[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
-  const [form, setForm] = useState({ email: '', username: '', displayName: '', password: '', roles: ['REQUESTER'] as string[] });
-  const load = () => { setLoading(true); request('/admin/members', actor.session, actor.organizationId).then(setMembers).catch((cause) => setError(cause.message)).finally(() => setLoading(false)); };
-  useEffect(load, [actor.organizationId]);
-  const submit = async (event: FormEvent) => { event.preventDefault(); const problems=memberRegistrationErrors(form); if(problems.length){setError(problems.join(' '));return;} setError(''); try { await request('/admin/members', actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify(form) }); setForm({ email: '', username:'', displayName: '', password: '', roles: ['REQUESTER'] }); onNotice(memberCreatedMessage(form.username,form.email)); load(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره کاربر ناموفق بود.'); } };
-  return <div className="admin-stack"><section className="card"><div className="section-heading"><div><h3>اعضای سازمان</h3><p className="hint">نقش و وضعیت هر عضو در همین سازمان کنترل می‌شود.</p></div><button type="button" className="secondary" onClick={load}>تازه‌سازی</button></div>{error && <p className="error" role="alert">{error}</p>}{loading ? <p className="hint">در حال دریافت اعضا…</p> : <div className="table-wrap"><table><thead><tr><th>نام</th><th>ایمیل</th><th>نام کاربری</th><th>نقش‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{members.map((member) => <MemberRow key={member.id} actor={actor} member={member} onSaved={() => { onNotice('اطلاعات کاربر به‌روزرسانی شد.'); load(); }} />)}</tbody></table></div>}</section><section className="card"><h3>افزودن عضو یا مدیر سازمان</h3><MemberRegistrationGuidance roles={form.roles}/>{error&&<p className="error" role="alert">{error}</p>}<form className="form-grid" autoComplete="off" onSubmit={submit}><label>نام نمایشی<input dir="auto" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} autoComplete="name" maxLength={120} required /></label><label>ایمیل سازمانی<input dir="ltr" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} autoComplete="off" required /></label><label>نام کاربری (اختیاری)<input dir="ltr" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value.toLowerCase() })} autoComplete="off" pattern="[a-z0-9][a-z0-9._-]{1,62}" /><UsernameWarning username={form.username}/></label><label>رمز موقت (۸ تا ۲۰۰ کاراکتر)<input dir="ltr" type="password" minLength={8} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} autoComplete="new-password" required /></label><RoleChecks value={form.roles} onChange={(next) => setForm({ ...form, roles: next })}/><button>افزودن کاربر</button></form></section></div>;
+const emptyMemberForm=()=>({email:'',username:'',displayName:'',password:'',roles:['REQUESTER'] as string[]});
+const memberRoleLabel=(role:string)=>role==='ORG_OWNER'?'مالک سازمان':roles.find(([code])=>code===role)?.[1]??role;
+function RoleChecks({value,onChange}:{value:string[];onChange:(roles:string[])=>void}){
+  return <fieldset className="role-checks"><legend>نقش‌ها</legend>{roles.map(([code,label])=><label key={code}><input type="checkbox" checked={value.includes(code)} onChange={event=>onChange(event.target.checked?[...value,code]:value.filter(role=>role!==code))}/>{label}</label>)}</fieldset>;
 }
 
-function MemberRow({ actor, member, onSaved }: { actor: Actor; member: Member; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false); const [displayName, setDisplayName] = useState(member.display_name); const [username, setUsername] = useState(member.username ?? ''); const [memberRoles, setMemberRoles] = useState((member.roles ?? []).filter(role=>role!=='ORG_OWNER')); const [status, setStatus] = useState(member.status); const [password, setPassword] = useState(''); const [error, setError] = useState('');
-  const save = async () => { try { await request(`/admin/members/${member.id}`, actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify({ displayName, username:username||undefined, roles: memberRoles, status }) }); if (password) await request(`/admin/members/${member.id}/reset-password`, actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify({ password }) }); setPassword(''); setEditing(false); onSaved(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'به‌روزرسانی ناموفق بود.'); } };
-  if (!editing) return <tr><td>{member.display_name}</td><td dir="ltr">{member.email}</td><td dir="ltr">{member.username ?? '—'}</td><td>{(member.roles ?? []).map((role) => role === 'ORG_OWNER' ? 'مالک سازمان' : roles.find(([code]) => code === role)?.[1] ?? role).join('، ')}</td><td><span className={`status-pill ${member.status}`}>{member.status === 'active' ? 'فعال' : 'غیرفعال'}</span></td><td><div className="member-actions"><button type="button" className="secondary" onClick={() => { setError(''); setEditing(true); }}>مدیریت</button></div></td></tr>;
-  return <tr className="editing-row"><td colSpan={6}><div className="inline-editor"><label>نام<input dir="auto" value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label><label>نام کاربری<input dir="ltr" value={username} onChange={(event)=>setUsername(event.target.value.toLowerCase())} autoComplete="off" pattern="[a-z0-9][a-z0-9._-]{1,62}" /><UsernameWarning username={username}/></label><label>وضعیت<select value={status} onChange={(event) => setStatus(event.target.value as 'active' | 'inactive')}><option value="active">فعال</option><option value="inactive">غیرفعال</option></select></label><label>رمز جدید (اختیاری)<input dir="ltr" type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></label><RoleChecks value={memberRoles} onChange={setMemberRoles}/><p className="hint">با تعیین رمز جدید، نشست‌های فعال کاربر پس از ذخیره باطل می‌شوند.</p><div className="inline-actions"><button type="button" onClick={save} disabled={password.length > 0 && password.length < 8}>ذخیره</button><button type="button" className="secondary" onClick={() => { setPassword(''); setEditing(false); }}>انصراف</button></div></div>{error && <p className="error" role="alert">{error}</p>}</td></tr>;
+function MembersPanel({actor,onNotice}:{actor:Actor;onNotice:(message:string)=>void}){
+  const [members,setMembers]=useState<Member[]>([]);
+  const [loading,setLoading]=useState(true),[listError,setListError]=useState('');
+  const [query,setQuery]=useState(''),[status,setStatus]=useState(''),[role,setRole]=useState('');
+  const [creating,setCreating]=useState(false),[selected,setSelected]=useState<Member|null>(null);
+  const guard=useRef(createLatestResultGuard()).current;
+  const load=()=>{
+    const current=guard.begin();
+    setLoading(true);setListError('');
+    void request('/admin/members',actor.session,actor.organizationId)
+      .then(value=>{if(current())setMembers(value as Member[]);})
+      .catch(()=>{if(current())setListError('دریافت اعضا ناموفق بود.');})
+      .finally(()=>{if(current())setLoading(false);});
+  };
+  useEffect(()=>{load();return ()=>guard.invalidate();},[]);
+  const filtered=filterOrganizationMembers(members,{query,status,role});
+  return <div className="admin-stack">
+    <AdminPanel title="اعضای سازمان" description="نقش و وضعیت هر عضو در همین سازمان کنترل می‌شود."
+      action={<Button type="button" onClick={()=>setCreating(true)}>افزودن عضو</Button>}>
+      <div className="admin-task-toolbar">
+        <label>جست‌وجوی اعضا<input dir="auto" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="نام، نام کاربری یا ایمیل"/></label>
+        <label>وضعیت عضویت<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">همه</option><option value="active">فعال</option><option value="inactive">غیرفعال</option></select></label>
+        <label>نقش<select value={role} onChange={event=>setRole(event.target.value)}><option value="">همه</option>{[...roles,['ORG_OWNER','مالک سازمان']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <div className="inline-actions">
+          <Button type="button" variant="secondary" disabled={loading} onClick={load}>تازه‌سازی</Button>
+          {(query||status||role)&&<Button type="button" variant="ghost" onClick={()=>{setQuery('');setRole('');setStatus('');}}>پاک‌کردن فیلترها</Button>}
+        </div>
+      </div>
+      {listError&&<p className="error" role="alert">{listError}</p>}
+      {loading&&<p className="hint" role="status">در حال دریافت اعضا…</p>}
+      {!loading&&!listError&&<p className="hint" role="status">{filtered.length.toLocaleString('fa-IR')} عضو</p>}
+      {filtered.length>0&&<div className="table-wrap responsive-platform-table"><table aria-label="اعضای سازمان"><thead><tr><th>نام</th><th>ایمیل</th><th>نام کاربری</th><th>نقش‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+        {filtered.map(member=><tr key={member.id}>
+          <td data-label="نام"><bdi>{member.display_name}</bdi></td><td data-label="ایمیل"><bdi dir="ltr">{member.email||'—'}</bdi></td>
+          <td data-label="نام کاربری"><bdi dir="ltr">{member.username??'—'}</bdi></td>
+          <td data-label="نقش‌ها">{(member.roles??[]).map(memberRoleLabel).join('، ')}</td>
+          <td data-label="وضعیت"><span className={`status-pill ${member.status}`}>{member.status==='active'?'فعال':'غیرفعال'}</span></td>
+          <td data-label="عملیات"><Button type="button" variant="secondary" disabled={loading} aria-label={`مدیریت ${member.display_name}`} onClick={()=>setSelected(member)}>مدیریت</Button></td>
+        </tr>)}
+      </tbody></table></div>}
+      {!loading&&!listError&&filtered.length===0&&<p className="hint">{members.length?'عضوی مطابق فیلترها نیست.':'هنوز عضوی ثبت نشده است.'}</p>}
+    </AdminPanel>
+    <details className="card admin-task-panel"><summary>افزودن گروهی اعضا با CSV</summary><CsvMemberImport actor={actor} onNotice={message=>{onNotice(message);load();}}/></details>
+    {creating&&<CreateMemberDialog actor={actor} onClose={()=>setCreating(false)} onSaved={message=>{setCreating(false);onNotice(message);load();}}/>}
+    {selected&&<EditMemberDialog key={selected.id} actor={actor} member={selected} onClose={()=>setSelected(null)} onSaved={load}/>}
+  </div>;
 }
 
-function RoleChecks({ value, onChange }: { value: string[]; onChange: (roles: string[]) => void }) { return <fieldset className="role-checks"><legend>نقش‌ها</legend>{roles.map(([code, label]) => <label key={code}><input type="checkbox" checked={value.includes(code)} onChange={(event) => onChange(event.target.checked ? [...value, code] : value.filter((role) => role !== code))}/>{label}</label>)}</fieldset>; }
+function CreateMemberDialog({actor,onClose,onSaved}:{actor:Actor;onClose:()=>void;onSaved:(message:string)=>void}){
+  const [form,setForm]=useState(emptyMemberForm),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault();
+    if(busy)return;
+    const problems=memberRegistrationErrors(form);if(problems.length){setError(problems.join(' '));return;}
+    setError('');setBusy(true);
+    try{
+      await request('/admin/members',actor.session,actor.organizationId,{method:'POST',body:JSON.stringify(form)});
+      onSaved(memberCreatedMessage(form.username,form.email));
+    }catch(cause){setError(cause instanceof Error?cause.message:'ذخیره کاربر ناموفق بود.');}
+    finally{setBusy(false);}
+  };
+  return <AdminDialog title="افزودن عضو" busy={busy} onClose={onClose}>
+    <MemberRegistrationGuidance roles={form.roles}/>
+    <form className="admin-task-form" autoComplete="off" onSubmit={submit}>
+      <label>نام نمایشی<input dir="auto" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})} autoComplete="name" maxLength={120} required/></label>
+      <label>ایمیل سازمانی<input dir="ltr" type="email" value={form.email} onChange={event=>setForm({...form,email:event.target.value})} autoComplete="off" required/></label>
+      <label>نام کاربری (اختیاری)<input dir="ltr" value={form.username} onChange={event=>setForm({...form,username:event.target.value.toLowerCase()})} autoComplete="off" pattern="[a-z0-9][a-z0-9._-]{1,62}"/><UsernameWarning username={form.username}/></label>
+      <label>رمز موقت (۸ تا ۲۰۰ کاراکتر)<input dir="ltr" type="password" minLength={8} maxLength={200} value={form.password} onChange={event=>setForm({...form,password:event.target.value})} autoComplete="new-password" required/></label>
+      <div className="admin-form-full"><RoleChecks value={form.roles} onChange={next=>setForm({...form,roles:next})}/></div>
+      {error&&<p className="error admin-form-full" role="alert">{error}</p>}
+      <div className="inline-actions admin-form-full"><Button loading={busy}>افزودن کاربر</Button></div>
+    </form>
+  </AdminDialog>;
+}
+
+function EditMemberDialog({actor,member,onClose,onSaved}:{actor:Actor;member:Member;onClose:()=>void;onSaved:()=>void}){
+  const [displayName,setDisplayName]=useState(member.display_name),[username,setUsername]=useState(member.username??'');
+  const [memberRoles,setMemberRoles]=useState((member.roles??[]).filter(role=>role!=='ORG_OWNER')),[status,setStatus]=useState(member.status);
+  const [password,setPassword]=useState(''),[busy,setBusy]=useState<'profile'|'password'|null>(null);
+  const [result,setResult]=useState<{area:'profile'|'password';error:boolean;text:string}|null>(null);
+  const save=async(event:FormEvent,area:'profile'|'password')=>{
+    event.preventDefault();if(busy)return;
+    setBusy(area);setResult(null);
+    const profile=area==='profile';
+    try{
+      await request(`/admin/members/${member.id}${profile?'':'/reset-password'}`,actor.session,actor.organizationId,{
+        method:'POST',body:JSON.stringify(profile?{displayName,username:username||undefined,roles:memberRoles,status}:{password}),
+      });
+      if(profile)onSaved();else setPassword('');
+      setResult({area,error:false,text:profile?'اطلاعات عضو ذخیره شد.':'رمز موقت تنظیم شد و نشست‌های فعال باطل شدند.'});
+    }catch(cause){setResult({area,error:true,text:cause instanceof Error?cause.message:'ذخیره ناموفق بود.'});}
+    finally{setBusy(null);}
+  };
+  const outcome=(area:'profile'|'password')=>result?.area===area?<p className={`admin-form-full ${result.error?'error':'notice'}`} role={result.error?'alert':'status'}>{result.text}</p>:null;
+  return <AdminDialog title={`مدیریت عضو: ${member.display_name}`} busy={busy!==null} onClose={onClose}>
+    <form aria-label="اطلاعات عضو" className="admin-task-form" onSubmit={event=>void save(event,'profile')}>
+      <label>نام<input dir="auto" value={displayName} onChange={event=>setDisplayName(event.target.value)} autoComplete="name" required maxLength={120}/></label>
+      <label>نام کاربری<input dir="ltr" value={username} onChange={event=>setUsername(event.target.value.toLowerCase())} autoComplete="off" pattern="[a-z0-9][a-z0-9._-]{1,62}"/><UsernameWarning username={username}/></label>
+      <label>وضعیت<select value={status} onChange={event=>setStatus(event.target.value as Member['status'])}><option value="active">فعال</option><option value="inactive">غیرفعال</option></select></label>
+      <div className="admin-form-full"><RoleChecks value={memberRoles} onChange={setMemberRoles}/></div>
+      {outcome('profile')}
+      <div className="inline-actions admin-form-full"><Button loading={busy==='profile'} disabled={busy!==null}>ذخیره اطلاعات عضو</Button></div>
+    </form>
+    <details className="admin-task-subsection"><summary>تنظیم رمز موقت</summary>
+      <p className="hint">تغییر رمز مستقل از ذخیره اطلاعات است و نشست‌های فعال این کاربر را باطل می‌کند.</p>
+      <form aria-label="رمز موقت عضو" className="admin-task-form" onSubmit={event=>void save(event,'password')}>
+        <label>رمز موقت جدید<input dir="ltr" type="password" value={password} onChange={event=>setPassword(event.target.value)} minLength={8} maxLength={200} autoComplete="new-password" required/></label>
+        {outcome('password')}
+        <div className="inline-actions admin-form-full"><Button variant="secondary" loading={busy==='password'} disabled={busy!==null}>ثبت رمز موقت</Button></div>
+      </form>
+    </details>
+  </AdminDialog>;
+}
 
 function CatalogPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: string) => void }) {
   const [kind, setKind] = useState('departments'); const [items, setItems] = useState<CatalogItem[]>([]); const [code, setCode] = useState(''); const [name, setName] = useState(''); const [error, setError] = useState('');
@@ -128,23 +241,92 @@ function CatalogPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: s
   const save = async (event: FormEvent) => { event.preventDefault(); try { await request(`/admin/catalog/${kind}`, actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify({ code, name }) }); setCode(''); setName(''); onNotice('آیتم کاتالوگ ذخیره شد.'); load(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره ناموفق بود.'); } };
   const install=async()=>{try{const result=await request('/admin/catalog-template/install',actor.session,actor.organizationId,{method:'POST'}) as {categoryCount:number;subcategoryCount:number};onNotice(`الگوی اولیه با ${result.categoryCount.toLocaleString('fa-IR')} دسته و ${result.subcategoryCount.toLocaleString('fa-IR')} زیردسته نصب شد.`);load();}catch(cause){setError(cause instanceof Error?cause.message:'نصب الگو ناموفق بود.');}};
   const review=async(id:string,decision:'APPROVED'|'REJECTED')=>{try{const code=decision==='APPROVED'?window.prompt('کد انگلیسی یکتا برای آیتم تأییدشده را وارد کنید:')?.trim():undefined;if(decision==='APPROVED'&&!code)return;await request(`/admin/catalog-suggestions/${id}/review`,actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({decision,code})});onNotice(decision==='APPROVED'?'پیشنهاد تأیید و وارد کاتالوگ شد.':'پیشنهاد رد شد.');load();}catch(cause){setError(cause instanceof Error?cause.message:'بازبینی پیشنهاد ناموفق بود.');}};
-  return <div className="admin-stack"><section className="card"><h3>آمادگی کاتالوگ برای تکمیل هوشمند</h3>{readiness&&<><p className={readiness.aiReady?'notice':'hint'}>{readiness.aiReady?'دسته‌بندی و زیردسته برای پیشنهاد AI آماده‌اند.':'برای پیشنهاد دقیق AI، حداقل یک دسته و یک زیردسته تعریف کنید.'}</p><div className="list-compact"><p>دسته‌ها: {readiness.categories} · زیردسته‌ها: {readiness.subcategories} · واحدها: {readiness.departments} · مکان‌ها: {readiness.locations}</p></div></>}<h4>{template?.name??'الگوی خدمات IT و پشتیبانی سازمانی'}</h4><p className="hint">الگو فقط دسته‌ها و زیردسته‌های عمومی را نصب می‌کند؛ واحدها و مکان‌های اختصاصی سازمان را جداگانه وارد کنید.</p><button type="button" onClick={()=>void install()}>{template?.installed?'نصب یا به‌روزرسانی دوباره الگو':'نصب الگوی اولیه'}</button></section><div className="admin-grid"><section className="card"><h3>فهرست کاتالوگ</h3><label>نوع کاتالوگ<select value={kind} onChange={(event) => setKind(event.target.value)}>{catalogs.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{error && <p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>کد</th><th>نام</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td dir="ltr">{item.code}</td><td>{item.name}</td></tr>)}{!items.length && <tr><td colSpan={2}>هنوز آیتمی ثبت نشده است.</td></tr>}</tbody></table></div></section><section className="card"><h3>افزودن یا ویرایش با کد</h3><form onSubmit={save}><label>کد یکتا<input dir="ltr" value={code} onChange={(event) => setCode(event.target.value)} placeholder="IT-SUPPORT" required /></label><label>نام<input dir="auto" value={name} onChange={(event) => setName(event.target.value)} required /></label><button>ذخیره کاتالوگ</button></form></section></div><section className="card"><h3>پیشنهادهای در انتظار AI</h3><p className="hint">AI هیچ موردی را خودکار وارد کاتالوگ نمی‌کند. پیشنهادهای آینده در اینجا برای تأیید مدیر سازمان قرار می‌گیرند.</p>{suggestions.length?<div className="table-wrap"><table><thead><tr><th>نوع</th><th>نام</th><th>اطمینان</th><th>عملیات</th></tr></thead><tbody>{suggestions.map(item=><tr key={item.id}><td>{item.kind}</td><td>{item.name}</td><td>{item.confidence===null?'—':`${Math.round(item.confidence*100)}٪`}</td><td><button type="button" onClick={()=>void review(item.id,'APPROVED')}>تأیید</button><button type="button" className="secondary" onClick={()=>void review(item.id,'REJECTED')}>رد</button></td></tr>)}</tbody></table></div>:<p className="hint">پیشنهاد در انتظاری وجود ندارد.</p>}</section></div>;
+  return <div className="admin-stack"><div className="admin-grid admin-task-grid"><section className="card admin-task-panel"><h3>فهرست کاتالوگ</h3><label>نوع کاتالوگ<select value={kind} onChange={(event) => setKind(event.target.value)}>{catalogs.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{error && <p className="error" role="alert">{error}</p>}<div className="table-wrap"><table><thead><tr><th>کد</th><th>نام</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td dir="ltr">{item.code}</td><td>{item.name}</td></tr>)}{!items.length && <tr><td colSpan={2}>هنوز آیتمی ثبت نشده است.</td></tr>}</tbody></table></div></section><details className="card admin-task-panel"><summary>افزودن یا ویرایش با کد</summary><form className="admin-task-form" onSubmit={save}><label>کد یکتا<input dir="ltr" value={code} onChange={(event) => setCode(event.target.value)} placeholder="IT-SUPPORT" required /></label><label>نام<input dir="auto" value={name} onChange={(event) => setName(event.target.value)} required /></label><div className="inline-actions admin-form-full"><Button>ذخیره کاتالوگ</Button></div></form></details></div><details className="card admin-task-panel"><summary>الگوی اولیه و آمادگی کاتالوگ برای AI</summary>{readiness&&<><p className={readiness.aiReady?'notice':'hint'}>{readiness.aiReady?'دسته‌بندی و زیردسته برای پیشنهاد AI آماده‌اند.':'برای پیشنهاد دقیق AI، حداقل یک دسته و یک زیردسته تعریف کنید.'}</p><div className="list-compact"><p>دسته‌ها: {readiness.categories} · زیردسته‌ها: {readiness.subcategories} · واحدها: {readiness.departments} · مکان‌ها: {readiness.locations}</p></div></>}<h4>{template?.name??'الگوی خدمات IT و پشتیبانی سازمانی'}</h4><p className="hint">الگو فقط دسته‌ها و زیردسته‌های عمومی را نصب می‌کند؛ واحدها و مکان‌های اختصاصی سازمان را جداگانه وارد کنید.</p><button type="button" onClick={()=>void install()}>{template?.installed?'نصب یا به‌روزرسانی دوباره الگو':'نصب الگوی اولیه'}</button></details><section className="card admin-task-panel"><h3>پیشنهادهای در انتظار AI</h3><p className="hint">AI هیچ موردی را خودکار وارد کاتالوگ نمی‌کند. پیشنهادهای آینده در اینجا برای تأیید مدیر سازمان قرار می‌گیرند.</p>{suggestions.length?<div className="table-wrap"><table><thead><tr><th>نوع</th><th>نام</th><th>اطمینان</th><th>عملیات</th></tr></thead><tbody>{suggestions.map(item=><tr key={item.id}><td>{item.kind}</td><td>{item.name}</td><td>{item.confidence===null?'—':`${Math.round(item.confidence*100)}٪`}</td><td><button type="button" onClick={()=>void review(item.id,'APPROVED')}>تأیید</button><button type="button" className="secondary" onClick={()=>void review(item.id,'REJECTED')}>رد</button></td></tr>)}</tbody></table></div>:<p className="hint">پیشنهاد در انتظاری وجود ندارد.</p>}</section></div>;
 }
 
 function TeamsPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: string) => void }) {
   const [teams, setTeams] = useState<Team[]>([]); const [members, setMembers] = useState<Member[]>([]); const [name, setName] = useState(''); const [memberIds, setMemberIds] = useState<string[]>([]); const [error, setError] = useState('');
   const load = () => Promise.all([request('/admin/teams', actor.session, actor.organizationId), request('/admin/members', actor.session, actor.organizationId)]).then(([nextTeams, nextMembers]) => { setTeams(nextTeams as Team[]); setMembers(nextMembers as Member[]); }).catch((cause) => setError(cause.message)); useEffect(() => { void load(); }, [actor.organizationId]);
   const save = async (event: FormEvent) => { event.preventDefault(); try { await request('/admin/teams', actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify({ name, memberIds, isActive: true }) }); setName(''); setMemberIds([]); onNotice('تیم ذخیره شد.'); load(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره تیم ناموفق بود.'); } };
-  return <div className="admin-grid"><section className="card"><h3>تیم‌های فعال</h3>{teams.map((team) => <article className="list-item" key={team.id}><strong>{team.name}</strong><span className={`status-pill ${team.is_active ? 'active' : 'inactive'}`}>{team.is_active ? 'فعال' : 'غیرفعال'}</span><p className="hint">{team.members.map((member) => member.display_name).join('، ') || 'بدون عضو'}</p></article>)}{!teams.length && <p className="hint">هنوز تیمی تعریف نشده است.</p>}</section><section className="card"><h3>ساخت تیم</h3><form onSubmit={save}><label>نام تیم<input dir="auto" value={name} onChange={(event) => setName(event.target.value)} required /></label><fieldset className="member-picker"><legend>اعضای فعال</legend>{members.filter((member) => member.status === 'active').map((member) => <label key={member.user_id}><input type="checkbox" checked={memberIds.includes(member.user_id)} onChange={(event) => setMemberIds(event.target.checked ? [...memberIds, member.user_id] : memberIds.filter((id) => id !== member.user_id))}/>{member.display_name}</label>)}</fieldset><button>ذخیره تیم</button>{error && <p className="error" role="alert">{error}</p>}</form></section></div>;
+  return <div className="admin-grid admin-task-grid"><section className="card admin-task-panel"><h3>تیم‌های سازمان</h3>{teams.map((team) => <article className="list-item" key={team.id}><strong>{team.name}</strong><span className={`status-pill ${team.is_active ? 'active' : 'inactive'}`}>{team.is_active ? 'فعال' : 'غیرفعال'}</span><p className="hint">{team.members.map((member) => member.display_name).join('، ') || 'بدون عضو'}</p></article>)}{!teams.length && <p className="hint">هنوز تیمی تعریف نشده است.</p>}</section><details className="card admin-task-panel"><summary>ساخت تیم</summary><form className="admin-task-form" onSubmit={save}><label>نام تیم<input dir="auto" value={name} onChange={(event) => setName(event.target.value)} required /></label><fieldset className="member-picker admin-form-full"><legend>اعضای فعال</legend>{members.filter((member) => member.status === 'active').map((member) => <label key={member.user_id}><input type="checkbox" checked={memberIds.includes(member.user_id)} onChange={(event) => setMemberIds(event.target.checked ? [...memberIds, member.user_id] : memberIds.filter((id) => id !== member.user_id))}/>{member.display_name}</label>)}</fieldset><div className="inline-actions admin-form-full"><Button>ذخیره تیم</Button></div>{error && <p className="error" role="alert">{error}</p>}</form></details></div>;
 }
 
-function AutomationPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: string) => void }) {
-  const [rules, setRules] = useState<Rule[]>([]); const [departments, setDepartments] = useState<CatalogItem[]>([]); const [members, setMembers] = useState<Member[]>([]); const [departmentId, setDepartmentId] = useState(''); const [assigneeUserId, setAssigneeUserId] = useState(''); const [calendar, setCalendar] = useState({ timezone: 'Asia/Tehran', workdays: [1,2,3,4,5], startMinute: 480, endMinute: 1020 }); const [error, setError] = useState('');
-  const load = () => Promise.all([request('/sla/rules', actor.session, actor.organizationId), request('/admin/catalog/departments', actor.session, actor.organizationId), request('/admin/members', actor.session, actor.organizationId), request('/sla/calendar', actor.session, actor.organizationId)]).then(([nextRules,nextDepartments,nextMembers,nextCalendar]) => { setRules(nextRules as Rule[]); setDepartments(nextDepartments as CatalogItem[]); setMembers(nextMembers as Member[]); const item=nextCalendar as {timezone:string;workdays:number[];start_minute:number;end_minute:number}; setCalendar({timezone:item.timezone,workdays:item.workdays,startMinute:item.start_minute,endMinute:item.end_minute}); }).catch((cause) => setError(cause.message)); useEffect(() => { void load(); }, [actor.organizationId]);
-  const saveRule = async (event: FormEvent) => { event.preventDefault(); try { await request('/sla/rules', actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify({ departmentId: departmentId || undefined, assigneeUserId, isActive: true }) }); onNotice('قاعده تخصیص ذخیره شد.'); load(); } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره قاعده ناموفق بود.'); } };
-  const saveCalendar = async (event: FormEvent) => { event.preventDefault(); try { await request('/sla/calendar', actor.session, actor.organizationId, { method: 'POST', body: JSON.stringify(calendar) }); onNotice('ساعات کاری ذخیره شد.'); } catch (cause) { setError(cause instanceof Error ? cause.message : 'ذخیره ساعات ناموفق بود.'); } };
-  const eligible = useMemo(() => members.filter((member) => member.status === 'active' && member.roles.some((role) => ['EXPERT','SUPERVISOR','ORG_ADMIN'].includes(role))), [members]);
-  return <div className="admin-grid"><SlaPolicyEditor key={`${actor.session.user.id}:${actor.organizationId}`} actor={actor} onNotice={onNotice}/><section className="card"><h3>قواعد تخصیص خودکار</h3><form onSubmit={saveRule}><label>واحد<select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}><option value="">همه واحدها</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label><label>مسئول<select value={assigneeUserId} onChange={(event) => setAssigneeUserId(event.target.value)} required><option value="">انتخاب کارشناس</option>{eligible.map((member) => <option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label><button>ذخیره قاعده</button></form><div className="list-compact">{rules.map((rule) => <p key={rule.id}>واحد: {departments.find((department) => department.id === rule.department_id)?.name ?? 'همه واحدها'} ← {members.find((member) => member.user_id === rule.assignee_user_id)?.display_name ?? 'کاربر'}</p>)}</div></section><section className="card"><h3>تقویم کاری SLA</h3><form onSubmit={saveCalendar}><label>منطقه زمانی<input dir="ltr" value={calendar.timezone} onChange={(event) => setCalendar({...calendar,timezone:event.target.value})}/></label><div className="time-fields"><label>شروع روز<input dir="ltr" type="time" value={toTime(calendar.startMinute)} onChange={(event) => setCalendar({...calendar,startMinute:fromTime(event.target.value)})}/></label><label>پایان روز<input dir="ltr" type="time" value={toTime(calendar.endMinute)} onChange={(event) => setCalendar({...calendar,endMinute:fromTime(event.target.value)})}/></label></div><fieldset className="weekday-picker"><legend>روزهای کاری</legend>{['دوشنبه','سه‌شنبه','چهارشنبه','پنج‌شنبه','جمعه','شنبه','یکشنبه'].map((label,index) => { const day=index+1; return <label key={day}><input type="checkbox" checked={calendar.workdays.includes(day)} onChange={(event) => setCalendar({...calendar,workdays:event.target.checked?[...calendar.workdays,day]:calendar.workdays.filter((item)=>item!==day)})}/>{label}</label>; })}</fieldset><button>ذخیره تقویم</button></form></section>{error && <p className="error" role="alert">{error}</p>}</div>;
+function AutomationPanel({actor,onNotice}:{actor:Actor;onNotice:(message:string)=>void}){
+  return <div className="admin-stack"><SlaPolicyEditor actor={actor} onNotice={onNotice}/><WorkingCalendar actor={actor} onNotice={onNotice}/><AssignmentSettings actor={actor} onNotice={onNotice}/></div>;
+}
+
+function WorkingCalendar({actor,onNotice}:{actor:Actor;onNotice:(message:string)=>void}){
+  const [calendar,setCalendar]=useState<{timezone:string;workdays:number[];startMinute:number;endMinute:number}|null>(null);
+  const [loadError,setLoadError]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let current=true;
+    void request('/sla/calendar',actor.session,actor.organizationId).then(value=>{
+      const item=value as {timezone:string;workdays:number[];start_minute:number;end_minute:number};
+      if(current)setCalendar({timezone:item.timezone,workdays:item.workdays,startMinute:item.start_minute,endMinute:item.end_minute});
+    }).catch(()=>{if(current)setLoadError(true);});
+    return ()=>{current=false;};
+  },[]);
+  const saveCalendar=async(event:FormEvent)=>{
+    event.preventDefault();if(!calendar||busy)return;
+    setError('');setBusy(true);
+    try{await request('/sla/calendar',actor.session,actor.organizationId,{method:'POST',body:JSON.stringify(calendar)});onNotice('تقویم کاری ذخیره شد.');}
+    catch(cause){setError(cause instanceof Error?cause.message:'ذخیره ساعات ناموفق بود.');}
+    finally{setBusy(false);}
+  };
+  return <AdminPanel title="تقویم کاری SLA" description="زمان SLA در روزها و ساعات کاری این تقویم محاسبه می‌شود.">
+    {loadError?<p role="alert" className="error">دریافت تقویم کاری ناموفق بود؛ صفحه را تازه‌سازی کنید.</p>:!calendar?<p role="status">در حال دریافت تقویم کاری…</p>:
+      <form className="admin-task-form" aria-label="تقویم کاری SLA" onSubmit={saveCalendar}>
+        <label>منطقه زمانی<input dir="ltr" value={calendar.timezone} onChange={event=>setCalendar({...calendar,timezone:event.target.value})}/></label>
+        <label>شروع روز<input dir="ltr" type="time" value={toTime(calendar.startMinute)} onChange={event=>setCalendar({...calendar,startMinute:fromTime(event.target.value)})} required/></label>
+        <label>پایان روز<input dir="ltr" type="time" value={toTime(calendar.endMinute)} onChange={event=>setCalendar({...calendar,endMinute:fromTime(event.target.value)})} required/></label>
+        <fieldset className="weekday-picker admin-form-full"><legend>روزهای کاری</legend>
+          {['دوشنبه','سه‌شنبه','چهارشنبه','پنج‌شنبه','جمعه','شنبه','یکشنبه'].map((label,index)=>{
+            const day=index+1;return <label key={day}><input type="checkbox" checked={calendar.workdays.includes(day)} onChange={event=>setCalendar({...calendar,workdays:event.target.checked?[...calendar.workdays,day]:calendar.workdays.filter(item=>item!==day)})}/>{label}</label>;
+          })}
+        </fieldset>
+        {error&&<p className="error admin-form-full" role="alert">{error}</p>}
+        <div className="inline-actions admin-form-full"><Button variant="secondary" loading={busy}>ذخیره تقویم</Button></div>
+      </form>}
+  </AdminPanel>;
+}
+
+function AssignmentSettings({actor,onNotice}:{actor:Actor;onNotice:(message:string)=>void}){
+  const [data,setData]=useState<{rules:Rule[];departments:CatalogItem[];members:Member[]}|null>(null);
+  const [departmentId,setDepartmentId]=useState(''),[assigneeUserId,setAssigneeUserId]=useState('');
+  const [loadError,setLoadError]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const guard=useRef(createLatestResultGuard()).current;
+  const load=async()=>{
+    const current=guard.begin();
+    setLoadError('');
+    try{
+      const [rules,departments,members]=await Promise.all(['/sla/rules','/admin/catalog/departments','/admin/members'].map(path=>request(path,actor.session,actor.organizationId)));
+      if(current())setData({rules:rules as Rule[],departments:departments as CatalogItem[],members:members as Member[]});
+    }catch{if(current())setLoadError('دریافت قواعد تخصیص ناموفق بود.');}
+  };
+  useEffect(()=>{void load();return ()=>guard.invalidate();},[]);
+  const saveRule=async(event:FormEvent)=>{
+    event.preventDefault();if(!data||busy)return;
+    setError('');setBusy(true);
+    try{
+      await request('/sla/rules',actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({departmentId:departmentId||undefined,assigneeUserId,isActive:true})});
+      onNotice('قاعده تخصیص ذخیره شد.');await load();
+    }catch(cause){setError(cause instanceof Error?cause.message:'ذخیره قاعده ناموفق بود.');}
+    finally{setBusy(false);}
+  };
+  const eligible=(data?.members??[]).filter(member=>member.status==='active'&&member.roles.some(role=>['EXPERT','SUPERVISOR','ORG_ADMIN'].includes(role)));
+  return <AdminPanel title="قواعد تخصیص خودکار" description="مسئول پیش‌فرض رسیدگی را برای همهٔ واحدها یا یک واحد مشخص تعیین کنید.">
+    {loadError&&<div className="inline-actions"><p className="error" role="alert">{loadError}</p><Button type="button" variant="secondary" onClick={()=>void load()}>تلاش مجدد</Button></div>}
+    {!data&&!loadError&&<p role="status">در حال دریافت قواعد تخصیص…</p>}
+    {data&&<>
+      {data.rules.length?<ul className="list-compact">{data.rules.map(rule=><li key={rule.id}><bdi>{data.departments.find(item=>item.id===rule.department_id)?.name??'همه واحدها'}</bdi> — <bdi>{data.members.find(item=>item.user_id===rule.assignee_user_id)?.display_name??'کاربر'}</bdi></li>)}</ul>:<p className="hint">هنوز قاعده‌ای ثبت نشده است.</p>}
+      <form className="admin-task-form" aria-label="قاعده تخصیص خودکار" onSubmit={saveRule}>
+        <label>واحد<select value={departmentId} onChange={event=>setDepartmentId(event.target.value)}><option value="">همه واحدها</option>{data.departments.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>مسئول<select value={assigneeUserId} onChange={event=>setAssigneeUserId(event.target.value)} required><option value="">انتخاب کارشناس</option>{eligible.map(member=><option key={member.user_id} value={member.user_id}>{member.display_name}</option>)}</select></label>
+        {error&&<p className="error admin-form-full" role="alert">{error}</p>}
+        <div className="inline-actions admin-form-full"><Button variant="secondary" loading={busy}>ذخیره قاعده</Button></div>
+      </form>
+    </>}
+  </AdminPanel>;
 }
 
 function SettingsPanel({ actor, onNotice }: { actor: Actor; onNotice: (message: string) => void }) {

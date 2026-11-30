@@ -1,4 +1,5 @@
 import { VerificationDeliveryHealth } from './VerificationDeliveryHealth';
+import { AdminDialog, AdminPanel } from './AdminLayout';
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Actor } from "./App";
@@ -8,6 +9,7 @@ import { PlatformCommercial } from "./PlatformCommercial";
 import { PlatformAppearance } from "./PlatformAppearance";
 import { PlatformHelpAdmin } from "./PlatformHelpAdmin";
 import { OperationsPanel } from "./OperationsWorkspace";
+import { createLatestResultGuard } from "./workspaceState";
 import {
   normalizePlatformSearch,
   paginatePlatformItems,
@@ -123,6 +125,10 @@ const isPlatformTab = (value: string | null): value is PlatformTab =>
   platformTabs.some(([candidate]) => candidate === value);
 
 export function PlatformPro({ actor }: { actor: Actor }) {
+  return <ScopedPlatform key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId])} actor={actor}/>;
+}
+
+function ScopedPlatform({ actor }: { actor: Actor }) {
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("section");
   const tab: PlatformTab = isPlatformTab(requestedTab) ? requestedTab : "overview";
@@ -134,6 +140,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const loadGuard=useRef(createLatestResultGuard()).current;
   const organizationTenants = organizations.filter(
     (item) => item.workspace_type !== "PERSONAL",
   );
@@ -143,6 +150,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
     else nextParams.set("section", next);
     setParams(nextParams, { replace: false });
     setError("");
+    setNotice("");
   };
   const moveTab = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -175,8 +183,9 @@ export function PlatformPro({ actor }: { actor: Actor }) {
       );
     }
   };
-  const load = () =>
-    Promise.allSettled([
+  const load = () => {
+    const current=loadGuard.begin();
+    return Promise.allSettled([
       request(
         "/admin/platform/organizations",
         actor.session,
@@ -196,6 +205,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
       ),
     ])
       .then((results) => {
+        if(!current())return;
         const setters = [setOrganizations, setApplications, setUsers, setSettings, setAudit] as const;
         const failures: string[] = [];
         results.forEach((result, index) => {
@@ -204,9 +214,11 @@ export function PlatformPro({ actor }: { actor: Actor }) {
         });
         setError(failures.join(" "));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {if(current())setLoading(false);});
+  };
   useEffect(() => {
     void load();
+    return ()=>loadGuard.invalidate();
   }, [actor.session.accessToken]);
   const saved = (message: string) => {
     setNotice(message);
@@ -217,11 +229,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
       <div className="page-intro">
         <div>
           <p className="eyebrow">مدیریت پلتفرم</p>
-          <h2>کنترل امن سرویس و سازمان‌ها</h2>
-          <p>
-            دسترسی‌ها، وضعیت سازمان‌ها و استفاده از هوش مصنوعی در سطح پلتفرم
-            مدیریت می‌شوند.
-          </p>
+          <h2>{platformTabs.find(([value])=>value===tab)?.[1]}</h2>
         </div>
       </div>
       <label className="platform-tab-selector">
@@ -266,7 +274,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
       {!loading && tab === "overview" && (
         <PlatformOverview organizations={organizations} applications={applications} users={users} settings={settings} audit={audit} onNavigate={selectTab} />
       )}
-      {tab === "orgs" && (
+      {!loading && tab === "orgs" && (
         <Organizations
           actor={actor}
           organizations={organizations}
@@ -275,7 +283,7 @@ export function PlatformPro({ actor }: { actor: Actor }) {
           onError={setError}
         />
       )}{" "}
-      {tab === "applications" && (
+      {!loading && tab === "applications" && (
         <PlatformApplications
           actor={actor}
           applications={applications}
@@ -381,7 +389,6 @@ function PlatformApplications({
   const [slug, setSlug] = useState("");
   const [busy, setBusy] = useState(false);
   const [reviewError,setReviewError] = useState("");
-  const reviewRef = useRef<HTMLElement | null>(null);
   const filtered = applications.filter((application) => {
     const query = normalizePlatformSearch(listState.query);
     const haystack = normalizePlatformSearch(`${application.organizationName} ${typeof application.details.legalName==="string"?application.details.legalName:""} ${application.contactName} ${application.applicant.email ?? ""} ${application.preferredSlug ?? ""} ${application.assignedSlug ?? ""}`);
@@ -393,7 +400,6 @@ function PlatformApplications({
     setNote(application.reviewNote ?? "");
     setReviewError("");
     setSlug(application.assignedSlug ?? applicationApprovalSlug(application.id));
-    requestAnimationFrame(() => reviewRef.current?.scrollIntoView({behavior:"smooth",block:"start"}));
   };
   const startReview = async (application: PlatformApplication) => {
     setBusy(true);
@@ -448,9 +454,7 @@ function PlatformApplications({
   };
   return (
     <div className="admin-stack">
-      <section className="card">
-        <VerificationDeliveryHealth actor={actor}/>
-        <SectionHeader title="صف درخواست‌های سازمان" description="تأیید فقط پس از بررسی انجام می‌شود و سازمان تازه را در وضعیت «راه‌اندازی» ایجاد می‌کند." as="h3" />
+      <AdminPanel title="صف درخواست‌های سازمان" description="تأیید فقط پس از بررسی انجام می‌شود و سازمان تازه را در وضعیت «راه‌اندازی» ایجاد می‌کند.">
         <PlatformFilterToolbar
           state={listState}
           searchLabel="جست‌وجوی درخواست"
@@ -516,26 +520,12 @@ function PlatformApplications({
           </table>
         </div>
         <PlatformPagination state={{ ...listState, page: paged.page }} totalItems={filtered.length} />
-      </section>
+      </AdminPanel>
+      <details className="card admin-task-panel"><summary>وضعیت ارسال ایمیل تأیید</summary><VerificationDeliveryHealth actor={actor}/></details>
       {selected && (
-        <section ref={reviewRef} className="card platform-application-review" tabIndex={-1}>
-          <div className="ui-section-header">
-            <div>
-              <h3>{selected.organizationName}</h3>
-              <p>
-                {selected.applicant.displayName} ·{" "}
-                <span dir="ltr">{selected.applicant.email}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setSelected(null)}
-            >
-              بستن
-            </button>
-          </div>
+        <AdminDialog title={`بررسی درخواست: ${selected.organizationName}`} busy={busy} onClose={()=>setSelected(null)}>
           <dl className="summary-list">
+            <div><dt>متقاضی</dt><dd><bdi>{selected.applicant.displayName}</bdi> · <bdi dir="ltr">{selected.applicant.email}</bdi></dd></div>
             <div>
               <dt>وضعیت</dt>
               <dd>{applicationLabel[selected.status]}</dd>
@@ -588,6 +578,9 @@ function PlatformApplications({
                 />
                 <small id="automatic-organization-slug-help">شناسهٔ یکتا خودکار ساخته می‌شود؛ نیازی به ورود دستی نیست.</small>
               </label>
+              <div className="inline-actions admin-review-primary">
+                <button type="button" onClick={()=>void perform("approve")} disabled={busy||!slug}>تأیید و ساخت سازمان</button>
+              </div>
               <div className="inline-actions">
                 <button
                   type="button"
@@ -604,13 +597,6 @@ function PlatformApplications({
                   disabled={busy || !note.trim()}
                 >
                   رد درخواست
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void perform("approve")}
-                  disabled={busy || !slug}
-                >
-                  تأیید و ساخت سازمان
                 </button>
               </div>
             </>
@@ -631,7 +617,7 @@ function PlatformApplications({
               پیام ثبت‌شده برای متقاضی: {selected.reviewNote ?? "—"}
             </p>
           )}
-        </section>
+        </AdminDialog>
       )}
     </div>
   );
@@ -656,7 +642,10 @@ function Organizations({
   const [creating,setCreating]=useState(false);
   const createKey=useRef(requestKey());
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError,setCreateError]=useState('');
+  const detailHeading=useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<Organization | null>(null);
+  useEffect(()=>{if(selected)detailHeading.current?.focus();},[selected?.id]);
   const [pending, setPending] = useState<Organization | null>(null);
   const [archivePending, setArchivePending] = useState<{
     organization: Organization;
@@ -665,6 +654,7 @@ function Organizations({
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if(creating)return;
+    setCreateError('');
     setCreating(true);
     try {
       await request(
@@ -678,7 +668,7 @@ function Organizations({
       setCreateOpen(false);
       onSaved(quickActive?"سازمان فعال بدون مالک ساخته شد؛ تعیین مالک اقدام جداگانه است.":"سازمان در وضعیت راه‌اندازی همراه مالک اولیه ساخته شد.");
     } catch (cause) {
-      onError(
+      setCreateError(
         cause instanceof Error ? cause.message : "ساخت سازمان ناموفق بود.",
       );
     } finally {setCreating(false);}
@@ -722,24 +712,23 @@ function Organizations({
   return (
     <>
       <div className="admin-stack">
-        <section className="card platform-list-card">
-          <SectionHeader
-            title="سازمان‌ها و فضاهای کاری"
-            description="فضای شخصی یا سازمانی را مدیریت کنید. موارد حذف امن فقط با فیلتر حذف امن نمایش داده می‌شوند و قابل بازیابی‌اند."
-            action={<button type="button" onClick={() => setCreateOpen((value) => !value)}>{createOpen ? "بستن فرم" : "ساخت سازمان"}</button>}
-            as="h3"
-          />
-          {createOpen && (
-            <form onSubmit={create} className="compact-form platform-inline-create">
-              <p className="hint">پیش از ساخت، نام حقوقی/نمایشی و شناسه را در فهرست جست‌وجو کنید. نام مشابه لزوماً سازمان یکسان نیست؛ شناسهٔ آدرس باید یکتا باشد.</p><label>نام نمایشی سازمان<input dir="auto" minLength={2} maxLength={160} value={form.name} onChange={(event) => {setForm({ ...form, name: event.target.value });createKey.current=requestKey();}} required /></label>
+        <AdminPanel className="platform-list-card" title="فهرست فضاهای کاری"
+          description="فضای شخصی یا سازمانی را مدیریت کنید. فضاهای حذف‌شده با فیلتر «حذف امن» قابل مشاهده‌اند."
+          action={<button type="button" onClick={()=>{setCreateError('');setCreateOpen(true);}}>ساخت سازمان</button>}>
+          {createOpen && <AdminDialog title="ساخت سازمان" busy={creating} onClose={()=>setCreateOpen(false)}>
+            <form onSubmit={create} className="admin-task-form platform-inline-create">
+              <p className="hint admin-form-full">پیش از ساخت، نام و شناسه را در فهرست جست‌وجو کنید. شناسهٔ آدرس باید یکتا باشد.</p><label>نام نمایشی سازمان<input dir="auto" minLength={2} maxLength={160} value={form.name} onChange={(event) => {setForm({ ...form, name: event.target.value });createKey.current=requestKey();}} required /></label>
               <label>نام حقوقی (اختیاری)<input dir="auto" value={form.legalName} maxLength={160} onChange={event=>{setForm({...form,legalName:event.target.value});createKey.current=requestKey();}} disabled={quickActive}/></label><label>شناسهٔ یکتای آدرس (slug)<input dir="ltr" value={form.slug} onChange={(event) => {setForm({ ...form, slug: event.target.value.toLowerCase() });createKey.current=requestKey();}} placeholder="acme-support" required /></label>
               <label>مالک اولیه<select value={form.initialOwnerUserId} onChange={event=>{setForm({...form,initialOwnerUserId:event.target.value});createKey.current=requestKey();}} disabled={quickActive} required={!quickActive}><option value="">یک حساب فعال را انتخاب کنید</option>{users.filter(user=>user.is_active).map(user=><option key={user.id} value={user.id}>{user.display_name} — {user.email}</option>)}</select></label>
-              {organizations.some(org=>org.slug===form.slug||form.name.trim().length>1&&normalizePlatformSearch(org.name)===normalizePlatformSearch(form.name))&&<p className="hint">سازمان مشابه یا شناسهٔ موجود پیدا شد؛ پیش از ساخت، سابقه را بررسی کنید.</p>}
-              <label><input type="checkbox" checked={quickActive} onChange={event=>{setQuickActive(event.target.checked);createKey.current=requestKey();}}/>گزینهٔ پیشرفته: ساخت فوری ACTIVE بدون مالک</label>
-              {quickActive&&<p className="error" role="status">این مسیر Wizard و مالک اولیه ایجاد نمی‌کند. تنها در صورت نیاز آگاهانه از آن استفاده کنید.</p>}
-              <button disabled={creating}>{creating?'در حال ساخت…':quickActive?'ساخت فعال بدون مالک':'ایجاد SETUP همراه مالک'}</button>
+              {organizations.some(org=>org.slug===form.slug||form.name.trim().length>1&&normalizePlatformSearch(org.name)===normalizePlatformSearch(form.name))&&<p className="hint admin-form-full">سازمان مشابه یا شناسهٔ موجود پیدا شد؛ پیش از ساخت، سابقه را بررسی کنید.</p>}
+              <details className="admin-form-full" open={quickActive||undefined}><summary>گزینه‌های پیشرفته</summary>
+                <label><input type="checkbox" checked={quickActive} onChange={event=>{setQuickActive(event.target.checked);createKey.current=requestKey();}}/>ساخت فوری سازمان فعال بدون مالک</label>
+                {quickActive&&<p className="error" role="status">این مسیر مرحلهٔ راه‌اندازی و مالک اولیه ایجاد نمی‌کند.</p>}
+              </details>
+              {createError&&<p className="error admin-form-full" role="alert">{createError}</p>}
+              <div className="inline-actions admin-form-full"><button disabled={creating}>{creating?'در حال ساخت…':quickActive?'ساخت فعال بدون مالک':'ساخت سازمان همراه مالک'}</button></div>
             </form>
-          )}
+          </AdminDialog>}
           <PlatformFilterToolbar
             state={listState}
             searchLabel="جست‌وجوی سازمان"
@@ -782,25 +771,25 @@ function Organizations({
             </table>
           </div>
           <PlatformPagination state={{ ...listState, page: paged.page }} totalItems={filtered.length} />
-        </section>
+        </AdminPanel>
       </div>
       {selected && (
-        <aside className="card platform-detail-panel" aria-label={`مدیریت ${selected.name}`}>
-          <SectionHeader title={selected.name} description={`شناسه: ${selected.slug}`} action={<button type="button" className="ghost" onClick={() => setSelected(null)}>بستن</button>} as="h3" />
+        <aside className="card platform-detail-panel admin-task-panel" aria-label={`مدیریت ${selected.name}`}>
+          <header className="ui-section-header"><div><h3 ref={detailHeading} tabIndex={-1}>{selected.name}</h3><p>شناسه: <bdi dir="ltr">{selected.slug}</bdi></p></div><button type="button" className="ghost" onClick={() => setSelected(null)}>بستن</button></header>
           <dl className="summary-list">
             <div><dt>وضعیت</dt><dd><span className={`status-pill ${selected.status}`}>{label(selected.status)}</span></dd></div>
             <div><dt>نوع فضا</dt><dd>{selected.workspace_type === "PERSONAL" ? "شخصی" : "سازمانی"}</dd></div>
             <div><dt>تاریخ ایجاد</dt><dd>{new Date(selected.created_at).toLocaleDateString("fa-IR")}</dd></div>
           </dl>
           {selected.status !== "setup" && (
-            <div className="inline-actions platform-detail-actions">
+            <details className="admin-task-subsection"><summary>تغییر وضعیت یا بازیابی فضا</summary><div className="inline-actions platform-detail-actions">
               {selected.status === "archived"
                 ? <button type="button" onClick={() => setArchivePending({ organization: selected, mode: "restore" })}>بازیابی در حالت معلق</button>
                 : <button type="button" className="secondary" onClick={() => setPending(selected)}>{selected.status === "active" ? "تعلیق فضای کاری" : "فعال‌سازی فضای کاری"}</button>}
               {selected.status === "suspended" && <button type="button" className="danger-text" onClick={() => setArchivePending({ organization: selected, mode: "archive" })}>حذف امن</button>}
-            </div>
+            </div></details>
           )}
-          {selected.workspace_type !== "PERSONAL" && <OwnerTransition actor={actor} organizations={[selected]} defaultOrganizationId={selected.id} onSaved={onSaved} onError={onError} />}
+          {selected.workspace_type !== "PERSONAL" && <details className="admin-task-subsection"><summary>مدیریت مالک سازمان</summary><OwnerTransition actor={actor} organizations={[selected]} defaultOrganizationId={selected.id} onSaved={onSaved} onError={onError} /></details>}
           {selected.status === "setup" && <Alert>این سازمان باید مسیر راه‌اندازی را تکمیل کند.</Alert>}
         </aside>
       )}
@@ -852,12 +841,12 @@ function OrganizationArchiveDialog({
   const [reason, setReason] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const [dialogError,setDialogError]=useState('');
   useEffect(() => {
     setSlug("");
     setReason("");
     setAcknowledged(false);
-    if (pending) window.setTimeout(() => cancelRef.current?.focus(), 0);
+    setDialogError('');
   }, [pending?.organization.id, pending?.mode]);
   if (!pending) return null;
   const archive = pending.mode === "archive";
@@ -887,29 +876,21 @@ function OrganizationArchiveDialog({
           : "سازمان در وضعیت معلق بازیابی شد؛ فعال‌سازی آن همچنان صریح است.",
       );
     } catch (cause) {
-      onError(
+      const message=(
         cause instanceof Error
           ? cause.message
           : archive
             ? "حذف امن سازمان ناموفق بود."
-            : "بازیابی سازمان ناموفق بود.",
+            : "بازیابی سازمان ناموفق بود."
       );
+      setDialogError(message);
+      onError(message);
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="dialog-layer" role="presentation">
-      <button className="dialog-backdrop" aria-label="بستن گفتگو" onClick={onClose} />
-      <section
-        className="dialog organization-archive-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="organization-archive-title"
-      >
-        <h2 id="organization-archive-title">
-          {archive ? "حذف امن سازمان" : "بازیابی سازمان"}
-        </h2>
+    <AdminDialog title={archive?"حذف امن سازمان":"بازیابی سازمان"} alert busy={busy} onClose={onClose}>
         <p>
           {archive
             ? `داده‌های «${pending.organization.name}» پاک نمی‌شوند، اما دسترسی همهٔ اعضا فوراً متوقف خواهد شد. بازیابی فقط توسط مدیر پلتفرم ممکن است.`
@@ -948,8 +929,9 @@ function OrganizationArchiveDialog({
               می‌دانم دسترسی تمام اعضای این سازمان متوقف می‌شود.
             </label>
           )}
+          {dialogError&&<p className="error" role="alert">{dialogError}</p>}
           <div className="organization-archive-actions">
-            <button ref={cancelRef} type="button" className="secondary" onClick={onClose}>
+            <button type="button" className="secondary" disabled={busy} onClick={onClose}>
               انصراف
             </button>
             <button
@@ -961,8 +943,7 @@ function OrganizationArchiveDialog({
             </button>
           </div>
         </form>
-      </section>
-    </div>
+    </AdminDialog>
   );
 }
 

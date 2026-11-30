@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createLatestResultGuard, summarizeSetupSteps, ticketFilterStorageKey } from './workspaceState';
+import { createLatestResultGuard, filterOrganizationMembers, summarizeSetupSteps, ticketFilterStorageKey } from './workspaceState';
 import { canApplyRefreshedSession, isPasswordChangeChallenge, isSessionResponse } from './authenticationResult';
 
 describe('GOAL-070 isolated workspace state',()=>{
+  it('filters a complete organization member list by case-insensitive identifiers, Persian spelling, role and status',()=>{
+    const active={display_name:'کیان',email:'User@example.test',username:'KIAN',status:'active',roles:['REQUESTER']};
+    const inactive={...active,status:'inactive',roles:['ORG_ADMIN']};
+    expect(filterOrganizationMembers([active,inactive],{query:'كيان',status:'active',role:'REQUESTER'})).toEqual([active]);
+    expect(filterOrganizationMembers([active,inactive],{query:'USER@',status:'',role:'ORG_ADMIN'})).toEqual([inactive]);
+    expect(filterOrganizationMembers([active],{query:'KIAN',status:'inactive',role:''})).toEqual([]);
+  });
   it('partitions persistent ticket filters by account, tenant, workspace and view',()=>{
     const a=ticketFilterStorageKey('melika','saba','ORGANIZATION',false);
     expect(new Set([a,ticketFilterStorageKey('jalal','saba','ORGANIZATION',false),ticketFilterStorageKey('melika','other','ORGANIZATION',false),ticketFilterStorageKey('melika','saba','PERSONAL',false),ticketFilterStorageKey('melika','saba','ORGANIZATION',true)]).size).toBe(5);

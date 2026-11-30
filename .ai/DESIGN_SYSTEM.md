@@ -6,6 +6,15 @@ and never repeat a submitted ticket or reply. Assist identifies the selected
 organization and ticket above its composer, with separate loading, refresh
 error and mutation outcome messages.
 
+Administrative pages follow title and context → primary action → filters →
+list/form → result. Keep 8px between grouped actions, 16px between controls
+and 24px between sections. At narrow widths, search spans the toolbar while
+short filters may share a row. Larger editors open independently of the table;
+secondary imports and advanced controls use labeled disclosures. Native modal
+dialogs and the existing right-side mobile drawer exclude background focus and
+restore the opener on dismissal. Do not introduce parallel navigation or
+adjust brand tokens to achieve the new hierarchy.
+
 Admin/settings action groups use8px horizontal/vertical gap with wrapping; shared
 groups cover inline/table/member/button-row/dialog/appearance-preview controls.
 Legacy adjacent buttons/semantic button-links receive logical RTL-safe spacing

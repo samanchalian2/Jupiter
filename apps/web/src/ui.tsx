@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes, PropsWithChildren, ReactNode, useEffect, useRef } from 'react';
+import { ButtonHTMLAttributes, PropsWithChildren, ReactNode, useEffect, useId, useRef } from 'react';
 import { CircleHelp } from 'lucide-react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -51,18 +51,22 @@ export function HelpTrigger({ label, onClick }: { label: string; onClick?: () =>
 
 export function ConfirmDialog({ open, title, body, confirmLabel = 'تأیید', onConfirm, onClose, danger = false }: { open: boolean; title: string; body: string; confirmLabel?: string; onConfirm: () => void; onClose: () => void; danger?: boolean }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const dialogRef=useRef<HTMLDialogElement>(null);
+  const id=useId();
 
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => { if (open && event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', listener);
-    if (open) {
-      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      window.setTimeout(() => cancelRef.current?.focus(), 0);
-    }
-    return () => { window.removeEventListener('keydown', listener); previousFocus.current?.focus(); };
-  }, [open, onClose]);
+    const dialog=dialogRef.current;
+    if(!open||!dialog)return;
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    dialog.showModal();
+    cancelRef.current?.focus();
+    return ()=>{dialog.close();if(previous?.isConnected)previous.focus();};
+  }, [open]);
 
   if (!open) return null;
-  return <div className="dialog-layer" role="presentation"><button className="dialog-backdrop" aria-label="بستن گفتگو" onClick={onClose}/><section className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title">{title}</h2><p>{body}</p><div><button ref={cancelRef} type="button" className="ui-button secondary" onClick={onClose}>انصراف</button><Button type="button" variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>{confirmLabel}</Button></div></section></div>;
+  return <dialog ref={dialogRef} className="dialog native-confirm-dialog" role="alertdialog" dir="rtl"
+    aria-labelledby={id} aria-describedby={`${id}-description`} onCancel={event=>{event.preventDefault();onClose();}}>
+    <h2 id={id}>{title}</h2><p id={`${id}-description`}>{body}</p>
+    <div className="inline-actions"><button ref={cancelRef} type="button" className="ui-button secondary" onClick={onClose}>انصراف</button><Button type="button" variant={danger?'danger':'primary'} onClick={onConfirm}>{confirmLabel}</Button></div>
+  </dialog>;
 }
