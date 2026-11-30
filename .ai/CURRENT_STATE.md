@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-11-30 — Login LTR and secondary hover published
+
+Login username/password contents explicit LTR/left aligned, Persian labels RTL.
+Login register/link/icon hover/focus/active use soft semantic surface/foreground,
+not primary fill. Web79/typecheck/build pass. Local375 no overflow, live main
+computed LTR/left and actual icon hover/secondary focus verified after refresh.
+Preview/main static Web updated with backups, no API/DB/service changes.
+Evidence docs/LOGIN_PRESENTATION_20261130.md.
+
 ## 2026-11-07 — Direct organization Assist ACCEPTED / published
 
 DEC-071/migration075 adds explicit org self-service consent, case-bound delegation

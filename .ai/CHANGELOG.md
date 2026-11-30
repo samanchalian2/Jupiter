@@ -1419,3 +1419,9 @@ and personal support preserved. Local authenticated four-width workflow and
 temporary DB cleanup pass; Preview/main publication/restore rehearsals and Help
 complete. API214/2 optional skips, Web77/typechecks/builds/diff-check pass.
 HTTP Preview uses secure-random UUID fallback; personal ticket header unchanged.
+# 2026-11-30 — Login presentation correction
+
+LTR/left-aligned credential values (masked/revealed password), no username
+auto-capitalization/spellcheck. Secondary login interaction stays soft, including
+password/theme icons, leaving primary action palette unchanged. Web79 and
+typecheck/build pass; Preview/main Web-only release and live Browser checks.

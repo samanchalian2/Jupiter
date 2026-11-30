@@ -1,5 +1,9 @@
 # Next Task
 
+2026-11-30 login presentation maintenance COMPLETE: Preview/main Web release,
+79 tests/typecheck/build and live browser LTR/hover/focus pass. No new Goal.
+Await owner feedback; unrelated dirty gateway/training edits preserved.
+
 COMPLETE 2026-11-07 Direct organization Assist routing (DEC-071): local gates,
 four-width authenticated Browser/cleanup, Preview/main release and Help pass.
 Evidence docs/ASSIST_ROUTING_20261107.md. Stop; await owner's next instruction.

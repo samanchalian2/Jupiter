@@ -364,6 +364,11 @@ change the React/Vite stack, create arbitrary tenant themes, make AI look like
 decoration, or alter ticket/AI/authorization behavior for visual convenience.
 # Assist routing (DEC-071)
 
+Login credential values explicitly use LTR/left alignment, independent of Persian
+RTL labels. Login secondary/register/link and icon hover/focus/active remain on
+soft brand surfaces with text-primary foreground, never mimic the filled primary
+login CTA. Preserve visible focus outline and current palette.
+
 Use a compact native radio group labelled «رسیدگی توسط», default organization
 team. Jupiter remains visible when disabled, with readable inline reason rather
 than tooltip-only text. No color/brand change or new navigation. Native keyboard
