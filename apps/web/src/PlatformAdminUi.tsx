@@ -81,7 +81,7 @@ export function PlatformFilterToolbar({
     <div className="platform-filter-toolbar" role="search" aria-label="فیلتر فهرست">
       <label className="platform-search-field">
         <span>{searchLabel}</span>
-        <input
+        <input dir="auto"
           type="search"
           value={state.query}
           onChange={(event) => state.setQuery(event.target.value)}
@@ -116,7 +116,7 @@ export function PlatformPagination({ state, totalItems }: { state: PlatformListS
     <nav className="platform-pagination" aria-label="صفحه‌بندی فهرست">
       <label>
         تعداد در صفحه
-        <select value={state.pageSize} onChange={(event) => state.setPageSize(Number(event.target.value))}>
+        <select dir="ltr" value={state.pageSize} onChange={(event) => state.setPageSize(Number(event.target.value))}>
           {allowedPageSizes.map((size) => <option key={size} value={size}>{size.toLocaleString('fa-IR')}</option>)}
         </select>
       </label>

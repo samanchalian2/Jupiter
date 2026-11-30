@@ -875,6 +875,9 @@ html[data-ui-theme='dark'] button.secondary {
 
 /* Credential contents are LTR; labels and the surrounding Persian form remain RTL. */
 .login-card .login-credential { direction: ltr; text-align: left; }
+/* Content direction is independent of RTL labels and layout. */
+input[dir="ltr"], textarea[dir="ltr"], select[dir="ltr"] { direction: ltr; text-align: left; }
+input[dir="auto"], textarea[dir="auto"] { text-align: start; }
 .public-form :is(.credential-input, input[type="email"], input[type="password"], input[autocomplete="username"]) { direction: ltr; text-align: left; }
 .login-card .login-register-link:hover:not(:disabled),
 .login-card .login-register-link:focus-visible,

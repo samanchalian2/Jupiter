@@ -32,9 +32,9 @@ export function PlatformPersonalPaymentControls({actor,onSaved,onError}:{actor:A
     <p className="hint">این فرم پولی جابه‌جا نمی‌کند؛ فقط بازپرداختی را که قبلاً خارج از ژوپیتر انجام شده، با مرجع واقعی ثبت می‌کند.</p>
     <form className="compact-form" onSubmit={recordRefund}>
       <label>سفارش پرداخت‌شده<select required value={refund.orderId} onChange={event=>setRefund({...refund,orderId:event.target.value})}><option value="">انتخاب کنید</option>{paid.map(item=><option key={item.id} value={item.id}>{item.package_name_snapshot} · {Number(item.amount_irt_snapshot).toLocaleString('fa-IR')} تومان</option>)}</select></label>
-      <label>مبلغ بازپرداخت (تومان)<input required type="number" min={1} step={1} value={refund.amountIrt||''} onChange={event=>setRefund({...refund,amountIrt:Number(event.target.value)})}/></label>
+      <label>مبلغ بازپرداخت (تومان)<input dir="ltr" required type="number" min={1} step={1} value={refund.amountIrt||''} onChange={event=>setRefund({...refund,amountIrt:Number(event.target.value)})}/></label>
       <label>مرجع بازپرداخت بیرونی<input required minLength={2} maxLength={200} dir="ltr" value={refund.externalReference} onChange={event=>setRefund({...refund,externalReference:event.target.value})}/></label>
-      <label>دلیل<input required minLength={2} maxLength={1000} value={refund.reason} onChange={event=>setRefund({...refund,reason:event.target.value})}/></label>
+      <label>دلیل<input dir="auto" required minLength={2} maxLength={1000} value={refund.reason} onChange={event=>setRefund({...refund,reason:event.target.value})}/></label>
       <button className="secondary">ثبت سابقه بازپرداخت</button>
     </form>
   </section>;

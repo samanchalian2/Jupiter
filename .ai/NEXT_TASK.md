@@ -1,5 +1,10 @@
 # Next Task
 
+2026-11-30 application-wide input direction implementation/release complete.
+Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;
+visual authenticated sweep remains unverified, see docs/INPUT_DIRECTION_20261130.md.
+Await feedback, no new Goal or unrelated onboarding work started.
+
 2026-11-30 registration LTR follow-up COMPLETE:81 Web tests/typecheck/build,
 Preview/main Web-only deployment and actual computed browser alignment verified.
 No account created or API/DB mutation. Await owner feedback.

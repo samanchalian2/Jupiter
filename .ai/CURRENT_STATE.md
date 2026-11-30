@@ -1,5 +1,14 @@
 # Current State
 
+## 2026-11-30 — Application-wide input direction published
+
+161 editable controls annotated across31 Web/Operations files: technical/numeric
+LTR, mixed text auto; explicit LTR CSS left-aligns existing and new controls.
+Web83/Console38 tests, Web/Console typecheck/build and diff-check pass. Static Web
+published Preview/main with scoped backups; no API/DB/Arandi changes. Browser
+verification attempted but unavailable in this chat; not claimed complete.
+Evidence docs/INPUT_DIRECTION_20261130.md.
+
 ## 2026-11-30 — Registration credentials LTR published
 
 Public registration email/password/confirmation LTR and left aligned; name remains

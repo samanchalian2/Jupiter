@@ -341,7 +341,7 @@ export function TicketWorkspacePro({
           <label className="ticket-search">
             <Search size={17} />
             <span className="sr-only">جست‌وجوی تیکت</span>
-            <input
+            <input dir="auto"
               value={filters.query}
               onChange={(event) =>
                 setFilters({ ...filters, query: event.target.value })

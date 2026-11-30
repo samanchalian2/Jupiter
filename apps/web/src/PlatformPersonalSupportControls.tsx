@@ -46,10 +46,10 @@ export function PlatformPersonalSupportControls({actor,onSaved,onError}:{actor:A
     <p className="hint">کاتالوگ، SLA و مدت دسترسی قابل تنظیم‌اند. دسترسی کارشناس همیشه فقط به تیکت همان پرونده، مدت‌دار و قابل لغو است.</p>
     {catalog&&<form className="compact-form" onSubmit={save}>
       <label>وضعیت سرویس<select value={catalog.status} onChange={event=>setCatalog({...catalog,status:event.target.value as Catalog['status']})}><option value="ACTIVE">فعال</option><option value="SUSPENDED">موقتاً متوقف</option></select></label>
-      <label>نام قابل نمایش<input required minLength={2} maxLength={120} value={catalog.display_name} onChange={event=>setCatalog({...catalog,display_name:event.target.value})}/></label>
-      <label>توضیح<textarea required minLength={2} maxLength={1000} rows={3} value={catalog.description} onChange={event=>setCatalog({...catalog,description:event.target.value})}/></label>
-      <label>SLA رسیدگی (دقیقه)<input type="number" min={15} max={43200} value={catalog.sla_minutes} onChange={event=>setCatalog({...catalog,sla_minutes:Number(event.target.value)})}/></label>
-      <label>مدت دسترسی کارشناس (دقیقه)<input type="number" min={15} max={43200} value={catalog.access_grant_minutes} onChange={event=>setCatalog({...catalog,access_grant_minutes:Number(event.target.value)})}/></label>
+      <label>نام قابل نمایش<input dir="auto" required minLength={2} maxLength={120} value={catalog.display_name} onChange={event=>setCatalog({...catalog,display_name:event.target.value})}/></label>
+      <label>توضیح<textarea dir="auto" required minLength={2} maxLength={1000} rows={3} value={catalog.description} onChange={event=>setCatalog({...catalog,description:event.target.value})}/></label>
+      <label>SLA رسیدگی (دقیقه)<input dir="ltr" type="number" min={15} max={43200} value={catalog.sla_minutes} onChange={event=>setCatalog({...catalog,sla_minutes:Number(event.target.value)})}/></label>
+      <label>مدت دسترسی کارشناس (دقیقه)<input dir="ltr" type="number" min={15} max={43200} value={catalog.access_grant_minutes} onChange={event=>setCatalog({...catalog,access_grant_minutes:Number(event.target.value)})}/></label>
       <button>ذخیره تنظیمات</button>
     </form>}
     <h4>صف پرونده‌های شخصی</h4>
@@ -61,7 +61,7 @@ export function PlatformPersonalSupportControls({actor,onSaved,onError}:{actor:A
       {!cases.length&&<tr><td colSpan={5}>پرونده‌ای در صف پشتیبانی شخصی نیست.</td></tr>}
     </tbody></table></div>
     {closure.caseId&&<form className="compact-form" onSubmit={event=>{event.preventDefault();void command(`/platform/personal-support/cases/${closure.caseId}/${closure.action}`,{reason:closure.reason},closure.action==='reject'?'پرونده رد شد.':'پرونده و دسترسی آن متوقف شد.').then(success=>{if(success)setClosure({caseId:'',action:'reject',reason:''});});}}>
-      <label>دلیل تصمیم<input required minLength={2} maxLength={1000} value={closure.reason} onChange={event=>setClosure({...closure,reason:event.target.value})}/></label>
+      <label>دلیل تصمیم<input dir="auto" required minLength={2} maxLength={1000} value={closure.reason} onChange={event=>setClosure({...closure,reason:event.target.value})}/></label>
       <button>{closure.action==='reject'?'ثبت رد':'توقف پرونده'}</button><button type="button" className="secondary" onClick={()=>setClosure({caseId:'',action:'reject',reason:''})}>انصراف</button>
     </form>}
   </section>;

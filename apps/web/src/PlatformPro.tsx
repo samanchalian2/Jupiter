@@ -569,7 +569,7 @@ function PlatformApplications({
               {reviewError&&<p className="error" role="alert">{reviewError}</p>}
               <label>
                 پیام برای متقاضی
-                <textarea
+                <textarea dir="auto"
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   rows={3}
@@ -731,8 +731,8 @@ function Organizations({
           />
           {createOpen && (
             <form onSubmit={create} className="compact-form platform-inline-create">
-              <p className="hint">پیش از ساخت، نام حقوقی/نمایشی و شناسه را در فهرست جست‌وجو کنید. نام مشابه لزوماً سازمان یکسان نیست؛ شناسهٔ آدرس باید یکتا باشد.</p><label>نام نمایشی سازمان<input minLength={2} maxLength={160} value={form.name} onChange={(event) => {setForm({ ...form, name: event.target.value });createKey.current=requestKey();}} required /></label>
-              <label>نام حقوقی (اختیاری)<input value={form.legalName} maxLength={160} onChange={event=>{setForm({...form,legalName:event.target.value});createKey.current=requestKey();}} disabled={quickActive}/></label><label>شناسهٔ یکتای آدرس (slug)<input dir="ltr" value={form.slug} onChange={(event) => {setForm({ ...form, slug: event.target.value.toLowerCase() });createKey.current=requestKey();}} placeholder="acme-support" required /></label>
+              <p className="hint">پیش از ساخت، نام حقوقی/نمایشی و شناسه را در فهرست جست‌وجو کنید. نام مشابه لزوماً سازمان یکسان نیست؛ شناسهٔ آدرس باید یکتا باشد.</p><label>نام نمایشی سازمان<input dir="auto" minLength={2} maxLength={160} value={form.name} onChange={(event) => {setForm({ ...form, name: event.target.value });createKey.current=requestKey();}} required /></label>
+              <label>نام حقوقی (اختیاری)<input dir="auto" value={form.legalName} maxLength={160} onChange={event=>{setForm({...form,legalName:event.target.value});createKey.current=requestKey();}} disabled={quickActive}/></label><label>شناسهٔ یکتای آدرس (slug)<input dir="ltr" value={form.slug} onChange={(event) => {setForm({ ...form, slug: event.target.value.toLowerCase() });createKey.current=requestKey();}} placeholder="acme-support" required /></label>
               <label>مالک اولیه<select value={form.initialOwnerUserId} onChange={event=>{setForm({...form,initialOwnerUserId:event.target.value});createKey.current=requestKey();}} disabled={quickActive} required={!quickActive}><option value="">یک حساب فعال را انتخاب کنید</option>{users.filter(user=>user.is_active).map(user=><option key={user.id} value={user.id}>{user.display_name} — {user.email}</option>)}</select></label>
               {organizations.some(org=>org.slug===form.slug||form.name.trim().length>1&&normalizePlatformSearch(org.name)===normalizePlatformSearch(form.name))&&<p className="hint">سازمان مشابه یا شناسهٔ موجود پیدا شد؛ پیش از ساخت، سابقه را بررسی کنید.</p>}
               <label><input type="checkbox" checked={quickActive} onChange={event=>{setQuickActive(event.target.checked);createKey.current=requestKey();}}/>گزینهٔ پیشرفته: ساخت فوری ACTIVE بدون مالک</label>
@@ -929,7 +929,7 @@ function OrganizationArchiveDialog({
           </label>
           <label>
             دلیل {archive ? "حذف امن" : "بازیابی"}
-            <textarea
+            <textarea dir="auto"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               minLength={10}
@@ -1193,9 +1193,9 @@ function PlatformUsers({
           <SectionHeader title="کاربران پلتفرم" description="حساب‌ها را جست‌وجو و مدیریت کنید؛ ساخت حساب فقط در صورت نیاز باز می‌شود." action={<button type="button" onClick={() => setCreateOpen((value) => !value)}>{createOpen ? "بستن فرم" : "افزودن کاربر"}</button>} as="h3" />
           {createOpen && (
             <form onSubmit={create} className="compact-form platform-inline-create">
-              <label>نام<input value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} required /></label>
-              <label>ایمیل<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
-              <label>رمز موقت<input type="password" minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required /></label>
+              <label>نام<input dir="auto" value={form.displayName} onChange={(event) => setForm({ ...form, displayName: event.target.value })} required /></label>
+              <label>ایمیل<input dir="ltr" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
+              <label>رمز موقت<input dir="ltr" type="password" minLength={8} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required /></label>
               <label className="check-label"><input type="checkbox" checked={form.isPlatformAdmin} onChange={(event) => setForm({ ...form, isPlatformAdmin: event.target.checked })} />دسترسی مدیر پلتفرم</label>
               <button>افزودن کاربر</button>
             </form>
@@ -1266,7 +1266,7 @@ function PlatformUsers({
           </p>
           <label>
             رمز جدید (اختیاری)
-            <input
+            <input dir="ltr"
               type="password"
               minLength={10}
               value={password}

@@ -371,6 +371,15 @@ login CTA. Preserve visible focus outline and current palette.
 Public registration email, password/confirmation and autocomplete=username inputs
 also use LTR/left alignment. Real-name fields and Persian labels remain RTL.
 
+Application-wide input direction: numeric/date/time/email/username/password/URL,
+technical identifiers, phone, model, timezone and code controls explicitly LTR and
+left aligned. Free text/search/name/description use dir=auto and text-align:start
+so Persian/English content follows its first strong character. Dynamic custom
+NUMBER/DATE fields LTR; custom TEXT auto. Labels/layout/selects with Persian
+option labels remain RTL. Do not rewrite values, numbers, validation or API input.
+The same rule covers reusable Operations Console controls; inputDirection test
+audits JSX editable control coverage and numeric/technical type direction.
+
 Use a compact native radio group labelled «رسیدگی توسط», default organization
 team. Jupiter remains visible when disabled, with readable inline reason rather
 than tooltip-only text. No color/brand change or new navigation. Native keyboard

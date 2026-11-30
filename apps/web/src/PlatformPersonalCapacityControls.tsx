@@ -56,7 +56,7 @@ export function PlatformPersonalCapacityControls({actor,onSaved,onError}:{actor:
     <div className="settings-grid">
       {policies.map(policy=><form className="compact-form" key={policy.pool_code} onSubmit={event=>{event.preventDefault();void command('/platform/personal-capacity/policies',{poolCode:policy.pool_code,monthlyUnits:policy.default_monthly_units},'پیش‌فرض دوره‌های آینده ذخیره شد.');}}>
         <h4>{poolLabel[policy.pool_code]}</h4>
-        <label>سهمیه پیش‌فرض ماهانه<input type="number" min={0} max={1000000} value={policy.default_monthly_units} onChange={event=>setPolicies(rows=>rows.map(item=>item.pool_code===policy.pool_code?{...item,default_monthly_units:Number(event.target.value)}:item))}/></label>
+        <label>سهمیه پیش‌فرض ماهانه<input dir="ltr" type="number" min={0} max={1000000} value={policy.default_monthly_units} onChange={event=>setPolicies(rows=>rows.map(item=>item.pool_code===policy.pool_code?{...item,default_monthly_units:Number(event.target.value)}:item))}/></label>
         <button>ذخیره پیش‌فرض آینده</button>
       </form>)}
     </div>
@@ -65,7 +65,7 @@ export function PlatformPersonalCapacityControls({actor,onSaved,onError}:{actor:
     <form className="compact-form" onSubmit={event=>{event.preventDefault();void command('/platform/personal-capacity/overrides',{organizationId:overrideForm.organizationId,poolCode:overrideForm.poolCode,monthlyUnits:overrideForm.monthlyUnits===''?null:Number(overrideForm.monthlyUnits)},overrideForm.monthlyUnits===''?'استثنا حذف شد.':'استثنای دوره‌های آینده ذخیره شد.');}}>
       <label>فضای شخصی<select required value={overrideForm.organizationId} onChange={event=>setOverrideForm({...overrideForm,organizationId:event.target.value})}><option value="">انتخاب کنید</option>{workspaces.map(item=><option key={item.id} value={item.id}>{item.owner_name} · {item.name}</option>)}</select></label>
       <label>استخر<select value={overrideForm.poolCode} onChange={event=>setOverrideForm({...overrideForm,poolCode:event.target.value as PoolCode})}><option value="SUPPORT">پشتیبانی</option><option value="AI">هوش مصنوعی</option></select></label>
-      <label>سهمیه ماهانه؛ خالی برای حذف استثنا<input type="number" min={0} max={1000000} value={overrideForm.monthlyUnits} onChange={event=>setOverrideForm({...overrideForm,monthlyUnits:event.target.value})}/></label>
+      <label>سهمیه ماهانه؛ خالی برای حذف استثنا<input dir="ltr" type="number" min={0} max={1000000} value={overrideForm.monthlyUnits} onChange={event=>setOverrideForm({...overrideForm,monthlyUnits:event.target.value})}/></label>
       <button>ثبت استثنا</button>
     </form>
     {!!overrides.length&&<p className="hint">استثناهای فعال: {overrides.map(item=>`${workspaces.find(space=>space.id===item.organization_id)?.owner_name??'فضای شخصی'} / ${poolLabel[item.pool_code]}: ${item.monthly_units.toLocaleString('fa-IR')}`).join('، ')}</p>}
@@ -73,12 +73,12 @@ export function PlatformPersonalCapacityControls({actor,onSaved,onError}:{actor:
     <h4>کاتالوگ بسته‌ها</h4>
     <form className="compact-form" onSubmit={savePackage}>
       <label>کد بسته<input dir="ltr" required pattern="[A-Z0-9_]{3,64}" value={packageForm.code} onChange={event=>setPackageForm({...packageForm,code:event.target.value.toUpperCase()})}/></label>
-      <label>نام بسته<input required minLength={2} maxLength={120} value={packageForm.name} onChange={event=>setPackageForm({...packageForm,name:event.target.value})}/></label>
-      <label>توضیح<textarea required minLength={2} maxLength={1000} rows={2} value={packageForm.description} onChange={event=>setPackageForm({...packageForm,description:event.target.value})}/></label>
+      <label>نام بسته<input dir="auto" required minLength={2} maxLength={120} value={packageForm.name} onChange={event=>setPackageForm({...packageForm,name:event.target.value})}/></label>
+      <label>توضیح<textarea dir="auto" required minLength={2} maxLength={1000} rows={2} value={packageForm.description} onChange={event=>setPackageForm({...packageForm,description:event.target.value})}/></label>
       <label>استخر<select value={packageForm.poolCode} onChange={event=>setPackageForm({...packageForm,poolCode:event.target.value as PoolCode})}><option value="SUPPORT">پشتیبانی</option><option value="AI">هوش مصنوعی</option></select></label>
-      <label>تعداد واحد<input type="number" min={1} max={1000000} value={packageForm.unitCount} onChange={event=>setPackageForm({...packageForm,unitCount:Number(event.target.value)})}/></label>
-      <label>قیمت (تومان)<input type="number" min={0} step={1} value={packageForm.priceIrt} onChange={event=>setPackageForm({...packageForm,priceIrt:Number(event.target.value)})}/></label>
-      <label>اعتبار (روز)<input type="number" min={1} max={1825} value={packageForm.validityDays} onChange={event=>setPackageForm({...packageForm,validityDays:Number(event.target.value)})}/></label>
+      <label>تعداد واحد<input dir="ltr" type="number" min={1} max={1000000} value={packageForm.unitCount} onChange={event=>setPackageForm({...packageForm,unitCount:Number(event.target.value)})}/></label>
+      <label>قیمت (تومان)<input dir="ltr" type="number" min={0} step={1} value={packageForm.priceIrt} onChange={event=>setPackageForm({...packageForm,priceIrt:Number(event.target.value)})}/></label>
+      <label>اعتبار (روز)<input dir="ltr" type="number" min={1} max={1825} value={packageForm.validityDays} onChange={event=>setPackageForm({...packageForm,validityDays:Number(event.target.value)})}/></label>
       <label>وضعیت<select value={packageForm.status} onChange={event=>setPackageForm({...packageForm,status:event.target.value as PersonalPackage['status']})}><option value="DRAFT">پیش‌نویس</option><option value="ACTIVE">فعال</option><option value="RETIRED">بازنشسته</option></select></label>
       <button>{packageForm.id?'ذخیره تغییرات':'ساخت بسته'}</button>{packageForm.id&&<button type="button" className="secondary" onClick={()=>setPackageForm({id:'',code:'',name:'',description:'',poolCode:'SUPPORT',unitCount:1,priceIrt:0,validityDays:365,status:'DRAFT'})}>انصراف</button>}
     </form>
@@ -89,13 +89,13 @@ export function PlatformPersonalCapacityControls({actor,onSaved,onError}:{actor:
     <form className="compact-form" onSubmit={event=>{event.preventDefault();void command('/platform/personal-capacity/allocations',allocationForm,'بسته به فضای شخصی تخصیص یافت.',{'idempotency-key':crypto.randomUUID()}).then(ok=>{if(ok)setAllocationForm({organizationId:'',packageId:'',reason:''});});}}>
       <label>فضای شخصی<select required value={allocationForm.organizationId} onChange={event=>setAllocationForm({...allocationForm,organizationId:event.target.value})}><option value="">انتخاب کنید</option>{workspaces.map(item=><option key={item.id} value={item.id}>{item.owner_name} · {item.name}</option>)}</select></label>
       <label>بسته فعال<select required value={allocationForm.packageId} onChange={event=>setAllocationForm({...allocationForm,packageId:event.target.value})}><option value="">انتخاب کنید</option>{activePackages.map(item=><option key={item.id} value={item.id}>{item.name} · {poolLabel[item.pool_code]}</option>)}</select></label>
-      <label>دلیل تخصیص<input required minLength={2} maxLength={1000} value={allocationForm.reason} onChange={event=>setAllocationForm({...allocationForm,reason:event.target.value})}/></label>
+      <label>دلیل تخصیص<input dir="auto" required minLength={2} maxLength={1000} value={allocationForm.reason} onChange={event=>setAllocationForm({...allocationForm,reason:event.target.value})}/></label>
       <button>تخصیص بسته</button>
     </form>
     <div className="table-wrap"><table><thead><tr><th>فضای شخصی</th><th>بسته</th><th>واحد</th><th>قیمت ثبت‌شده</th><th>انقضا</th><th>وضعیت</th></tr></thead><tbody>{allocations.map(item=><tr key={item.id}><td>{item.workspace_name}</td><td>{item.package_name_snapshot}</td><td>{item.granted_units.toLocaleString('fa-IR')}</td><td>{money(item.price_irt_snapshot)}</td><td>{new Date(item.expires_at).toLocaleDateString('fa-IR')}</td><td>{item.status==='ACTIVE'?'فعال':'متوقف'}</td></tr>)}{!allocations.length&&<tr><td colSpan={6}>تخصیصی ثبت نشده است.</td></tr>}</tbody></table></div>
     {!!allocations.some(item=>item.status==='ACTIVE')&&<form className="compact-form" onSubmit={event=>{event.preventDefault();void command(`/platform/personal-capacity/allocations/${revokeForm.allocationId}/revoke`,{reason:revokeForm.reason},'تخصیص بسته متوقف شد.').then(ok=>{if(ok)setRevokeForm({allocationId:'',reason:''});});}}>
       <label>توقف تخصیص فعال<select required value={revokeForm.allocationId} onChange={event=>setRevokeForm({...revokeForm,allocationId:event.target.value})}><option value="">انتخاب کنید</option>{allocations.filter(item=>item.status==='ACTIVE').map(item=><option key={item.id} value={item.id}>{item.workspace_name} · {item.package_name_snapshot}</option>)}</select></label>
-      <label>دلیل توقف<input required minLength={2} maxLength={1000} value={revokeForm.reason} onChange={event=>setRevokeForm({...revokeForm,reason:event.target.value})}/></label>
+      <label>دلیل توقف<input dir="auto" required minLength={2} maxLength={1000} value={revokeForm.reason} onChange={event=>setRevokeForm({...revokeForm,reason:event.target.value})}/></label>
       <button className="secondary">توقف تخصیص</button>
     </form>}
 

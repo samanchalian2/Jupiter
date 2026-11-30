@@ -1430,3 +1430,10 @@ typecheck/build pass; Preview/main Web-only release and live Browser checks.
 Email/password/confirmation explicit LTR/left, Persian name unchanged. Existing
 registration uses email as identifier; no username field invented. Web81 and
 typecheck/build pass; Preview/main Web-only published and Browser verified.
+# 2026-11-30 — Application-wide input direction
+
+Explicit LTR for numeric/technical controls; auto for bilingual text in Web and
+Operations. Shared CSS independently aligns contents without flipping Persian
+labels/layout. JSX inventory regression guards new editable fields. Web83 and
+Console38 tests/typecheck/build pass; Preview/main static publication/backups.
+Browser currently unavailable; no claim of all-screen visual acceptance.
