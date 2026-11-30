@@ -19,6 +19,14 @@ describe('GOAL-070 public onboarding regression',()=>{
     expect(render('/admin/automation')).toContain('سیاست‌های SLA');
     expect(render('/')).toContain('راهنمای راه‌اندازی سازمان');
   });
+  it('gives a requester a refresh action and does not expose setup management controls',()=>{
+    const actor={organizationId:'fixture',membership:{role_codes:['REQUESTER'],organization_status:'setup'},session:{accessToken:'test',user:{id:'requester'}}} as Actor;
+    const html=renderToStaticMarkup(<MemoryRouter><SetupRoute actor={actor} onLogout={()=>undefined}/></MemoryRouter>);
+    expect(html).toContain('بررسی دوبارهٔ وضعیت');
+    expect(html).toContain('لازم نیست نقش شما تغییر کند');
+    expect(html).not.toContain('ذخیرهٔ پروفایل');
+    expect(html).not.toContain('آماده برای راه‌اندازی');
+  });
   it.each(['DELIVERED','FAILED','PENDING_CONFIGURATION'])('describes %s without claiming verification',(status)=>{
     const text=verificationDeliveryMessage(status);
     if(status==='DELIVERED') expect(text).toContain('حساب فقط پس از');

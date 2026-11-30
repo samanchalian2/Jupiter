@@ -1792,7 +1792,7 @@ header {
   color: var(--on-primary);
   font-size: 0.75rem;
 }
-.notifications div {
+.notifications > div {
   position: absolute;
   z-index: 4;
   left: 0;

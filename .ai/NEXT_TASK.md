@@ -2,12 +2,12 @@
 
 ## Active — approved Jupiter UX remediation roadmap
 
-P0 safety and P1 admin layout local implementations are done; complete
+P0 safety and P1 admin/workflow local implementations are done; complete
 authenticated Preview acceptance before claiming release acceptance. Evidence:
-docs/UX_SAFETY_P0_20261201.md and docs/UX_ADMIN_LAYOUT_20261201.md.
-Next execution: P1 report/date/CSV consistency, search and notification states,
-setup and route guidance. Then P2 help/readability/performance and the broader
-multi-role release sweep. Keep theme, endpoints, role policy and unrelated work.
+docs/UX_SAFETY_P0_20261201.md, docs/UX_ADMIN_LAYOUT_20261201.md and
+docs/UX_WORKFLOW_20261201.md. Next execution: P2 Help/readability/performance,
+then the broader multi-role release sweep. Keep theme, endpoints, role policy
+and unrelated work.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;

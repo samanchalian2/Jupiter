@@ -1,5 +1,13 @@
 # Current State
 
+## 2026-12-01 — reports and workspace workflow implemented locally
+
+Report and CSV share the displayed UTC range; safe date feedback, readable
+trends, scoped search/inbox, role-specific setup and route guidance are in place.
+Web93, focused API52, rehearsal86 and isolated DB cleanup, Web typecheck/build
+and local browser fixture pass. See docs/UX_WORKFLOW_20261201.md.
+No Preview/main release claimed.
+
 ## 2026-12-01 — administrative UX layout implemented locally
 
 Platform Applications, Organizations, organization Members and SLA now use

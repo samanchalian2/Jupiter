@@ -15,6 +15,13 @@ dialogs and the existing right-side mobile drawer exclude background focus and
 restore the opener on dismissal. Do not introduce parallel navigation or
 adjust brand tokens to achieve the new hierarchy.
 
+Reports distinguish edited dates from the applied dataset and export. Use
+explicit loading/empty/error states and provide text for chart values.
+Announcement badges reflect server unread state, not the number of items
+rendered. On narrow multi-workspace sessions the header can reflow to two
+rows so the context selector and actions stay visible. Setup surfaces blocking
+requirements before optional recommendations; permissions remain server-owned.
+
 Admin/settings action groups use8px horizontal/vertical gap with wrapping; shared
 groups cover inline/table/member/button-row/dialog/appearance-preview controls.
 Legacy adjacent buttons/semantic button-links receive logical RTL-safe spacing

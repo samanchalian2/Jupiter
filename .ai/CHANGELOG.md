@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — report and daily workflow UX
+
+- Validated report dates, kept exported CSV and displayed data aligned, and
+  added a daily data table; protected the current dataset from late responses.
+- Moved the notification badge to server unread state; separated search status,
+  isolated account state, and reflowed the small multi-workspace header.
+- Distinguished setup readiness, role and blockers, with explicit denied/not
+  found guidance and no tenant or permission changes.
+
 ## 2026-12-01 — administrative UX layout
 
 - Separated list/filters, contextual review, creation, and advanced workspace

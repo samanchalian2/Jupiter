@@ -51,12 +51,19 @@ function ScopedOrganizationAdmin({ actor }: { actor: Actor }) {
   const [notice, setNotice] = useState('');
   const visibleGroups = administrationGroups.map((group) => ({ ...group, items: group.items.filter((item) => !item.ownerOnly || actor.membership.role_codes.includes('ORG_OWNER')) })).filter((group) => group.items.length);
   const visibleItems = visibleGroups.flatMap((group) => group.items);
-  const activeItem = visibleItems.find((item) => item.path === location.pathname) ?? visibleItems[0];
+  const path=location.pathname.replace(/\/$/,'');
+  const requestedItem=visibleItems.find(item=>item.path===path);
+  const activeItem=requestedItem??visibleItems[0];
   const tab = activeItem.key as AdministrationKey;
 
   useEffect(() => {
-    if (location.pathname !== activeItem.path) navigate(activeItem.path, { replace: true });
-  }, [activeItem.path, location.pathname, navigate]);
+    if(path==='/admin')navigate(activeItem.path,{replace:true});
+  }, [activeItem.path,path,navigate]);
+
+  if(!requestedItem&&path!=='/admin')return <section className="page admin-console"><AdminPanel title="بخش مدیریت در دسترس نیست"
+    description="این نشانی شناخته نشد یا اجازهٔ دسترسی به آن را ندارید.">
+    <div><NavLink className="ui-button secondary" to={visibleItems[0].path}>بازگشت به مدیریت سازمان</NavLink></div>
+  </AdminPanel></section>;
 
   return <section className="page admin-console">
     <div className="page-intro admin-workspace-intro"><div><p className="eyebrow">مدیریت سازمان · <bdi>{actor.membership.organization_name??'سازمان'}</bdi></p><h2>{activeItem.label}</h2></div></div>
