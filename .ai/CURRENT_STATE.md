@@ -8,7 +8,7 @@ admin browser acceptance and main anonymous TLS/browser smoke passed.
 Real disposable browser acceptance exercised additional roles. API214/Web95/
 Console38; lint, typecheck, builds and86 migration rehearsal/cleanup passed.
 Evidence and remaining human/live checks: docs/UX_RELEASE_20261201.md.
-Follow-up Preview keyboard/Chromium AX and 320px reflow checks passed on
+Follow-up Preview keyboard/Chromium AX, 320px reflow and actual 200% Chrome zoom passed on
 the admin flows; no human screen-reader or usability session claimed.
 
 ## 2026-12-01 — Help and performance remediation implemented locally

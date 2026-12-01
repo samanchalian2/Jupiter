@@ -4,26 +4,44 @@ import { readFile } from 'node:fs/promises';
 const require=createRequire(new URL('../observability/server/package.json',import.meta.url));
 const {chromium}=require('playwright');
 const mode=process.argv[2]??'preview';
-assert.ok(['preview','main-public'].includes(mode),'Unsupported acceptance target');
+assert.ok(['preview','preview-zoom','main-public'].includes(mode),'Unsupported acceptance target');
+const zoom=mode==='preview-zoom';
 const origin=mode==='main-public'?'https://jupiter.arandi.io':'http://172.20.190.16:8088';
 const widths=[375,768,1024,1440];
 const ms=()=>Math.round(performance.now());
-let browser;
+let browser,context;
 try{
-  browser=await chromium.launch({channel:process.env.JUPITER_TEST_BROWSER_CHANNEL??'msedge',headless:true});
-  const context=await browser.newContext({viewport:{width:1440,height:950}});
+  if(zoom){
+    // An empty userDataDir creates a temporary profile. Change the browser's
+    // own zoom preference there, not CSS, pinch zoom or the user's profile.
+    context=await chromium.launchPersistentContext('',{channel:'chrome',headless:true,viewport:null,args:['--window-size=1280,950']});
+    const settings=await context.newPage();
+    await settings.goto('chrome://settings/appearance');
+    const result=await settings.evaluate(async()=>{
+      const read=()=>new Promise(resolve=>chrome.settingsPrivate.getDefaultZoom(resolve));
+      const before=await read();
+      chrome.settingsPrivate.setDefaultZoom(2);
+      return {before,after:await read()};
+    });
+    assert.deepEqual(result,{before:1,after:2});
+    await settings.close();
+  }else{
+    browser=await chromium.launch({channel:process.env.JUPITER_TEST_BROWSER_CHANNEL??'msedge',headless:true});
+    context=await browser.newContext({viewport:{width:1440,height:950}});
+  }
   const page=await context.newPage();
   page.setDefaultTimeout(15000);
   const failures=[];
   const unexpectedWrites=[];
   page.on('pageerror',error=>failures.push(error.name));
-  if(mode==='preview')await context.route(origin+'/api/v1/**',route=>{
+  if(mode!=='main-public')await context.route(origin+'/api/v1/**',route=>{
     const request=route.request(),path=new URL(request.url()).pathname;
     if(['GET','HEAD','OPTIONS'].includes(request.method())||['/api/v1/auth/login','/api/v1/auth/refresh','/api/v1/auth/logout'].includes(path))return route.continue();
     if(!path.includes('/observability/'))unexpectedWrites.push(request.method());
     return route.abort();
   });
   const reflow=async(label,locator)=>{
+    if(zoom)return;
     await page.setViewportSize({width:320,height:950});
     assert.equal(await locator.isVisible(),true,`${label}: control not visible at 320 CSS px`);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${label}: document overflow at 320 CSS px`);
@@ -31,6 +49,14 @@ try{
   const check=async(path,ready)=>{
     await page.goto(origin+path,{waitUntil:'domcontentloaded'});
     await ready().first().waitFor();
+    if(zoom){
+      const result=await page.evaluate(()=>({direction:getComputedStyle(document.documentElement).direction,width:document.documentElement.scrollWidth,viewport:innerWidth,scale:devicePixelRatio}));
+      assert.equal(result.direction,'rtl');
+      assert.ok(result.scale>=2&&result.viewport<650,`Zoom was not applied: ${JSON.stringify(result)}`);
+      assert.ok(result.width<=result.viewport,`Horizontal overflow at browser zoom 200% on ${path.replace(/\/o\/[^/]+/,'/o/{slug}')}: ${result.width}`);
+      console.log(JSON.stringify({route:path.replace(/\/o\/[^/]+/,'/o/{slug}'),browserZoom:200,viewport:result.viewport,rtl:true,overflow:false}));
+      return;
+    }
     const sizes=[];
     for(const width of widths){
       await page.setViewportSize({width,height:950});
@@ -76,9 +102,9 @@ try{
     await page.getByRole('button',{name:'پاک‌کردن فیلترها',exact:true}).click();
     assert.equal(await stateFilter.inputValue(),'ALL');
     await reflow('Applications',stateFilter);
-    console.log(JSON.stringify({scriptedTask:'filter and reset applications',actions:2,elapsedMs:ms()-startFilter,reflowWidth:320}));
+    console.log(JSON.stringify({scriptedTask:'filter and reset applications',actions:2,elapsedMs:ms()-startFilter,reflowWidth:zoom?undefined:320}));
     await check('/platform?section=orgs',()=>page.getByRole('heading',{name:'فهرست فضاهای کاری'}));
-    await page.setViewportSize({width:375,height:950});
+    if(!zoom)await page.setViewportSize({width:375,height:950});
     const create=page.getByRole('button',{name:'ساخت سازمان',exact:true});
     const startCreate=ms();
     await create.focus();await page.keyboard.press('Enter');
@@ -95,7 +121,7 @@ try{
     const drawer=page.getByRole('button',{name:'بازکردن منو',exact:true});
     await drawer.focus();await page.keyboard.press('Enter');
     const bounds=await page.getByRole('dialog',{name:'منوی اصلی'}).boundingBox();
-    assert.ok(bounds&&Math.abs(bounds.x+bounds.width-375)<2);
+    assert.ok(bounds&&Math.abs(bounds.x+bounds.width-await page.evaluate(()=>innerWidth))<2);
     await page.keyboard.press('Escape');
     assert.equal(await drawer.evaluate(element=>element===document.activeElement),true);
     console.log(JSON.stringify({keyboard:'Enter/Tab/Escape',rightDrawer:true,adminDialogFocusRestore:true,chromiumAXNamedDialog:true,scriptedTask:'open and cancel organization creation',actions:3,elapsedMs:ms()-startCreate}));
@@ -114,7 +140,7 @@ try{
       await page.getByRole('button',{name:'پاک‌کردن فیلترها',exact:true}).click();
       assert.equal(await memberSearch.inputValue(),'');
       await reflow('Members',memberSearch);
-      console.log(JSON.stringify({scriptedTask:'find no members and reset',actions:2,elapsedMs:ms()-startMember,reflowWidth:320}));
+      console.log(JSON.stringify({scriptedTask:'find no members and reset',actions:2,elapsedMs:ms()-startMember,reflowWidth:zoom?undefined:320}));
       await check(base+'/admin/automation',()=>page.getByRole('heading',{name:'سیاست‌های SLA'}));
       const startSla=ms();
       await page.getByRole('button',{name:'تنظیم SLA اولویت بالا',exact:true}).click();
@@ -123,7 +149,7 @@ try{
       await slaForm.getByRole('button',{name:'انصراف',exact:true}).click();
       assert.equal(await slaForm.count(),0);
       await reflow('SLA',page.getByRole('button',{name:'تنظیم SLA اولویت بالا',exact:true}));
-      console.log(JSON.stringify({scriptedTask:'open and cancel SLA policy',actions:2,elapsedMs:ms()-startSla,reflowWidth:320}));
+      console.log(JSON.stringify({scriptedTask:'open and cancel SLA policy',actions:2,elapsedMs:ms()-startSla,reflowWidth:zoom?undefined:320}));
       await check(base+'/admin/directory',()=>page.getByRole('heading',{name:'Connector Active Directory'}));
       await check(base+'/tickets',()=>page.getByRole('heading',{name:'مدیریت تیکت‌ها'}));
       await check(base+'/reports',()=>page.getByRole('heading',{name:'عملکرد خدمات'}));
@@ -142,7 +168,6 @@ try{
       return response.ok;
     }).catch(()=>false);
     console.log(JSON.stringify({testSessionRevoked:out,customerWrites:0}));
-    await context.close();
   }
   }
-}finally{await browser?.close();}
+}finally{await context?.close();await browser?.close();}

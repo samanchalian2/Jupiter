@@ -47,6 +47,15 @@ non-authentication business writes and revoked its session. These are scripted
 interaction checks, not human task times, browser zoom or screen-reader speech
 verification.
 
+Separate actual browser-zoom check: `node scripts/check-jupiter-ux-preview.mjs
+preview-zoom` set Chrome's own default zoom from 1 to 2 in a Playwright-created
+temporary profile. The observed layout viewport fell from 1256 to 628 CSS px;
+devicePixelRatio was 2. Login and all 12 authenticated admin paths passed
+RTL/overflow checks at 200%. The four task interactions and modal/drawer focus
+checks passed again. No browser preference in the user's profile was changed
+and no tenant business write was made. This is browser zoom evidence, not
+screen-reader speech or human task usability evidence.
+
 No human screen-reader session, real external Directory/AI/payment exercise,
 or timed end-user usability session is claimed. Live Preview authentication
 covered the Platform/organization admin identity; the other role results above

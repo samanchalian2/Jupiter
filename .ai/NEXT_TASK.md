@@ -8,7 +8,7 @@ Next: close the remaining acceptance evidence (human assistive-technology and
 task usability checks; wider live Preview roles using safe fixtures; external
 services if controlled test accounts are available). Do not use tenant data,
 create live payments or modify the co-host. Follow-up read-only Preview
-keyboard/AX and 320px reflow checks passed; the manual checklist is in
+keyboard/AX, 320px reflow, and actual Chrome 200% zoom checks passed; the manual checklist is in
 docs/UX_RELEASE_20261201.md.
 
 2026-11-30 application-wide input direction implementation/release complete.
