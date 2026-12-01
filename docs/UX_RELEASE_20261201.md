@@ -97,6 +97,32 @@ content out of screenshots, recordings and notes.
    and any hint required for each task. A scripted run is not a substitute
    for that observation.
 
+### Dedicated Preview organization handoff
+
+On 2026-12-01 an independently named synthetic organization,
+`ux-acceptance-c21f7de76b`, was provisioned through normal Preview APIs and
+activated by its dedicated owner. Four accounts have exactly one organization
+membership each: Owner+Org Admin, Requester, Expert and Supervisor. Generated
+passwords are only in the Git-ignored `.local/ux-preview-org-roles.json`.
+Keep the fixture available for the human tester; do not use it as live data.
+For Platform tasks, use the tester's own authorized Preview Platform session;
+the fixture owner does not have Platform access.
+
+The Preview runner verified Requester/Expert/Supervisor at 375, 768, 1024 and
+1440, including no Reports access for Requester/Expert. The Owner Members and
+SLA routes passed. The Owner Commercial dashboard had a six-pixel document
+overflow on Preview at 1024: two inputs expanded beyond their compact form
+tracks, independent of the clipped tables. The scoped CSS fix passed a repeat
+at all four widths with the built candidate stylesheet overlaid on Preview;
+this candidate run is not a deployment. Each browser context logged out.
+The synthetic HIGH SLA policy is named “آزمون SLA ژوپیتر”: first response
+60 minutes, resolution 240, warning 15. The API edit to 75 and restore to 60
+were verified. Human observation and results are still pending.
+
+Preview's supported verification-readiness endpoint reported `DELIVERY_DISABLED`.
+No personal account was created, verified by side effect, or tested on live
+Preview. The full five-role run remains separate from `--organization-only`.
+
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,
 `UX_WORKFLOW_20261201.md`, `UX_HELP_PERFORMANCE_20261201.md`.

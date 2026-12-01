@@ -22,3 +22,11 @@ test('rejects live account domains, non-fixture workspaces and unknown roles',()
     assert.throws(()=>validateManifest(data),/invalid entry/);
   }
 });
+
+test('organization-only mode is explicit and still requires all four organization roles',()=>{
+  const organization=fixtures().slice(0,4);
+  assert.equal(validateManifest(organization,true).length,4);
+  assert.throws(()=>validateManifest(organization),/Exactly five/);
+  assert.throws(()=>validateManifest(fixtures(),true),/Exactly four/);
+  assert.throws(()=>validateManifest([...organization.slice(1),fixtures()[4]],true),/invalid entry/);
+});

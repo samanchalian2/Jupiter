@@ -968,6 +968,15 @@ dialog.mobile-drawer { margin: 0 0 0 auto; border: 0; max-height: 100dvh; height
 dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
 .admin-workspace-content > .admin-stack,
 .platform-admin-content > .admin-stack { gap: 24px; }
+.owner-commercial-dashboard .compact-form {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr));
+}
+.owner-commercial-dashboard .compact-form > label { min-inline-size: 0; }
+.owner-commercial-dashboard .compact-form > label > :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 .admin-task-subsection { display: grid; gap: 16px; min-inline-size: 0; }
 .admin-task-subsection > :is(h4,p,form) { margin-block: 0; }
 .admin-task-panel .table-wrap:focus-visible { outline-offset: -2px; }

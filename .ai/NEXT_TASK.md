@@ -11,6 +11,10 @@ create live payments or modify the co-host. Follow-up read-only Preview
 keyboard/AX, 320px reflow, and actual Chrome 200% zoom checks passed; the manual checklist is in
 docs/UX_RELEASE_20261201.md. The read-only live role runner is ready but
 requires the ignored manifest of dedicated accounts; no prior fixture was reused.
+Synthetic Preview organization and four role accounts are now prepared for the
+human session; do not clean before handoff. The Owner Commercial 1024px fix
+passed as a local CSS candidate, not deployed. Personal Preview verification
+delivery is disabled; the human trial and the live Personal scenario remain.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;
