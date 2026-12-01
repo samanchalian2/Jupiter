@@ -7,6 +7,7 @@ const mode=process.argv[2]??'preview';
 assert.ok(['preview','main-public'].includes(mode),'Unsupported acceptance target');
 const origin=mode==='main-public'?'https://jupiter.arandi.io':'http://172.20.190.16:8088';
 const widths=[375,768,1024,1440];
+const ms=()=>Math.round(performance.now());
 let browser;
 try{
   browser=await chromium.launch({channel:process.env.JUPITER_TEST_BROWSER_CHANNEL??'msedge',headless:true});
@@ -14,7 +15,19 @@ try{
   const page=await context.newPage();
   page.setDefaultTimeout(15000);
   const failures=[];
+  const unexpectedWrites=[];
   page.on('pageerror',error=>failures.push(error.name));
+  if(mode==='preview')await context.route(origin+'/api/v1/**',route=>{
+    const request=route.request(),path=new URL(request.url()).pathname;
+    if(['GET','HEAD','OPTIONS'].includes(request.method())||['/api/v1/auth/login','/api/v1/auth/refresh','/api/v1/auth/logout'].includes(path))return route.continue();
+    if(!path.includes('/observability/'))unexpectedWrites.push(request.method());
+    return route.abort();
+  });
+  const reflow=async(label,locator)=>{
+    await page.setViewportSize({width:320,height:950});
+    assert.equal(await locator.isVisible(),true,`${label}: control not visible at 320 CSS px`);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${label}: document overflow at 320 CSS px`);
+  };
   const check=async(path,ready)=>{
     await page.goto(origin+path,{waitUntil:'domcontentloaded'});
     await ready().first().waitFor();
@@ -56,13 +69,27 @@ try{
   console.log(JSON.stringify({actualLocalLogin:true,platformAdmin:true,memberships:summaries}));
   try{
     await check('/platform?section=applications',()=>page.getByRole('heading',{name:'صف درخواست‌های سازمان'}));
+    const startFilter=ms();
+    const stateFilter=page.getByRole('combobox',{name:'وضعیت',exact:true});
+    await stateFilter.selectOption('UNDER_REVIEW');
+    assert.equal(new URL(page.url()).searchParams.get('applicationStatus'),'UNDER_REVIEW');
+    await page.getByRole('button',{name:'پاک‌کردن فیلترها',exact:true}).click();
+    assert.equal(await stateFilter.inputValue(),'ALL');
+    await reflow('Applications',stateFilter);
+    console.log(JSON.stringify({scriptedTask:'filter and reset applications',actions:2,elapsedMs:ms()-startFilter,reflowWidth:320}));
     await check('/platform?section=orgs',()=>page.getByRole('heading',{name:'فهرست فضاهای کاری'}));
     await page.setViewportSize({width:375,height:950});
     const create=page.getByRole('button',{name:'ساخت سازمان',exact:true});
-    await create.click();
+    const startCreate=ms();
+    await create.focus();await page.keyboard.press('Enter');
     const modal=page.getByRole('dialog',{name:'ساخت سازمان',exact:true});
     await modal.waitFor();
     assert.equal(await modal.evaluate(element=>element.matches(':modal')&&element.contains(document.activeElement)),true);
+    const cdp=await context.newCDPSession(page);
+    const {nodes}=await cdp.send('Accessibility.getFullAXTree');
+    assert.ok(nodes.some(node=>node.role?.value==='dialog'&&node.name?.value==='ساخت سازمان'&&!node.ignored));
+    await page.keyboard.press('Tab');
+    assert.equal(await modal.evaluate(element=>element.contains(document.activeElement)),true);
     await page.keyboard.press('Escape');
     assert.equal(await create.evaluate(element=>element===document.activeElement),true);
     const drawer=page.getByRole('button',{name:'بازکردن منو',exact:true});
@@ -71,7 +98,7 @@ try{
     assert.ok(bounds&&Math.abs(bounds.x+bounds.width-375)<2);
     await page.keyboard.press('Escape');
     assert.equal(await drawer.evaluate(element=>element===document.activeElement),true);
-    console.log(JSON.stringify({keyboard:'Enter/Escape',rightDrawer:true,adminDialogFocusRestore:true}));
+    console.log(JSON.stringify({keyboard:'Enter/Tab/Escape',rightDrawer:true,adminDialogFocusRestore:true,chromiumAXNamedDialog:true,scriptedTask:'open and cancel organization creation',actions:3,elapsedMs:ms()-startCreate}));
     await check('/platform?section=users',()=>page.getByRole('heading',{name:'کاربران پلتفرم'}));
     await check('/platform?section=commercial&area=assist',()=>page.getByRole('heading',{name:'صف رسیدگی تیم ژوپیتر'}));
     await check('/platform?section=help',()=>page.getByRole('heading',{name:'راهنمای محصول'}));
@@ -80,7 +107,23 @@ try{
     if(tenant){
       const base='/o/'+encodeURIComponent(tenant.organization_slug);
       await check(base+'/admin/members',()=>page.getByRole('heading',{name:'اعضای سازمان'}));
+      const memberSearch=page.getByRole('searchbox',{name:'جست‌وجوی اعضا'});
+      const startMember=ms();
+      await memberSearch.fill('ux-fixture-no-match-20261201');
+      await page.getByText('عضوی مطابق فیلترها نیست.',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'پاک‌کردن فیلترها',exact:true}).click();
+      assert.equal(await memberSearch.inputValue(),'');
+      await reflow('Members',memberSearch);
+      console.log(JSON.stringify({scriptedTask:'find no members and reset',actions:2,elapsedMs:ms()-startMember,reflowWidth:320}));
       await check(base+'/admin/automation',()=>page.getByRole('heading',{name:'سیاست‌های SLA'}));
+      const startSla=ms();
+      await page.getByRole('button',{name:'تنظیم SLA اولویت بالا',exact:true}).click();
+      const slaForm=page.getByRole('form',{name:'تنظیم سیاست SLA'});
+      await slaForm.waitFor();
+      await slaForm.getByRole('button',{name:'انصراف',exact:true}).click();
+      assert.equal(await slaForm.count(),0);
+      await reflow('SLA',page.getByRole('button',{name:'تنظیم SLA اولویت بالا',exact:true}));
+      console.log(JSON.stringify({scriptedTask:'open and cancel SLA policy',actions:2,elapsedMs:ms()-startSla,reflowWidth:320}));
       await check(base+'/admin/directory',()=>page.getByRole('heading',{name:'Connector Active Directory'}));
       await check(base+'/tickets',()=>page.getByRole('heading',{name:'مدیریت تیکت‌ها'}));
       await check(base+'/reports',()=>page.getByRole('heading',{name:'عملکرد خدمات'}));
@@ -91,6 +134,7 @@ try{
     const personal=(session.user.memberships??[]).find(m=>m.workspace_type==='PERSONAL'&&m.organization_status==='active');
     if(personal)await check('/personal/tickets',()=>page.getByRole('heading',{name:'درخواست‌های من'}));
     assert.deepEqual(failures,[]);
+    assert.deepEqual(unexpectedWrites,[]);
   }finally{
     const out=await page.evaluate(async()=>{
       const response=await fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'});

@@ -36,11 +36,45 @@ passed before Main Web deployment.
 
 ## Remaining acceptance evidence
 
+Follow-up on live Preview: the actual signed-in Platform/organization admin
+completed four read-only scripted tasks: filter/reset applications (2 actions),
+open/cancel create organization (3), search/reset members (2), and
+open/cancel high-priority SLA (2). Applications, members and SLA had no
+document overflow at 320 CSS px. The creation dialog had its correct name in
+Chromium's accessibility tree, retained focus on Tab and restored the opener
+on Escape; the right drawer also restored focus. The browser test rejected
+non-authentication business writes and revoked its session. These are scripted
+interaction checks, not human task times, browser zoom or screen-reader speech
+verification.
+
 No human screen-reader session, real external Directory/AI/payment exercise,
 or timed end-user usability session is claimed. Live Preview authentication
 covered the Platform/organization admin identity; the other role results above
 are from the real local fixture, not additional Preview accounts. These
 distinctions are retained in the active roadmap.
+
+### Human acceptance checklist
+
+Use Preview with disposable accounts or read-only access. Keep real tenant
+content out of screenshots, recordings and notes.
+
+1. In Edge with Narrator or NVDA, start on the Preview login screen, enable
+   200% browser zoom, and use only the keyboard. Record whether the page title,
+   field labels, validation and focus indicator are discernible.
+2. With the Platform test role, filter applications to “در حال بررسی” then
+   clear the filter. Open “ساخت سازمان” with Enter, tab through every field,
+   reverse direction with Shift+Tab, and close with Escape. Record the spoken
+   dialog title, whether background items are announced or reached, and
+   whether focus returns to the opener.
+3. With the organization administrator test role, search for a fixture member,
+   open “مدیریت”, distinguish profile save from password reset, and cancel.
+   Navigate to SLA and change the high-priority policy only in a dedicated
+   temporary tenant. Record the success announcement and undo the fixture
+   change. Check at 200% zoom that controls and focus remain visible.
+4. Ask a first-time tester to perform these four tasks without a walkthrough.
+   Record role, width, independent completion, elapsed time, actions, errors
+   and any hint required for each task. A scripted run is not a substitute
+   for that observation.
 
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,

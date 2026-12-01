@@ -7,7 +7,9 @@ disposable real multi-role/browser acceptance and full release gates.
 Next: close the remaining acceptance evidence (human assistive-technology and
 task usability checks; wider live Preview roles using safe fixtures; external
 services if controlled test accounts are available). Do not use tenant data,
-create live payments or modify the co-host. See docs/UX_RELEASE_20261201.md.
+create live payments or modify the co-host. Follow-up read-only Preview
+keyboard/AX and 320px reflow checks passed; the manual checklist is in
+docs/UX_RELEASE_20261201.md.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;
