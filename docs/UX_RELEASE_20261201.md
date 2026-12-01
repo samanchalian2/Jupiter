@@ -62,6 +62,18 @@ covered the Platform/organization admin identity; the other role results above
 are from the real local fixture, not additional Preview accounts. These
 distinctions are retained in the active roadmap.
 
+Dedicated role runner: `node scripts/check-jupiter-ux-preview-roles.mjs`.
+It reads only the ignored `.local/ux-preview-roles.json` manifest and uses
+only the fixed Preview origin. Supply a JSON array with one record containing
+`role`, `identifier`, `password`, and `slug` for each of `REQUESTER`,
+`EXPERT`, `SUPERVISOR`, `ORG_OWNER`, and `PERSONAL`; omit `slug` for
+`PERSONAL`. Use dedicated `.test` or `.invalid` identifiers and
+`ux-acceptance-` organization slugs. The runner requires an already active,
+single-workspace fixture with the exact role, rejects Platform Admin access,
+blocks business writes, measures four widths and revokes each session. It
+does not create accounts. The previous GOAL-070 fixtures were cleaned and
+there is no manifest for this run, so no additional live credentials were tried.
+
 ### Human acceptance checklist
 
 Use Preview with disposable accounts or read-only access. Keep real tenant

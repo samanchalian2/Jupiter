@@ -9,7 +9,8 @@ task usability checks; wider live Preview roles using safe fixtures; external
 services if controlled test accounts are available). Do not use tenant data,
 create live payments or modify the co-host. Follow-up read-only Preview
 keyboard/AX, 320px reflow, and actual Chrome 200% zoom checks passed; the manual checklist is in
-docs/UX_RELEASE_20261201.md.
+docs/UX_RELEASE_20261201.md. The read-only live role runner is ready but
+requires the ignored manifest of dedicated accounts; no prior fixture was reused.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;
