@@ -1,5 +1,12 @@
 # Current State
 
+## 2026-12-12 — Owner Commercial reflow verified on Preview
+
+Preview Web `022ad42` and all 31 assets verified at the edge. Authenticated
+four-role browser acceptance passed at 375/768/1024/1440 without CSS overlays.
+Main was not changed because its Web filesystem reported 0 MiB available.
+See docs/UX_RELEASE_20261201.md for remaining acceptance work.
+
 ## 2026-12-01 — integrated UX Web release on Preview and main
 
 Same verified index and 31 assets on both edges; Web-only publish, scoped

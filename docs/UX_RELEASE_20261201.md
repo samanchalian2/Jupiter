@@ -123,6 +123,21 @@ Preview's supported verification-readiness endpoint reported `DELIVERY_DISABLED`
 No personal account was created, verified by side effect, or tested on live
 Preview. The full five-role run remains separate from `--organization-only`.
 
+### Preview follow-up — 2026-12-12
+
+Published `022ad42` Web to Preview. The public edge returned index SHA-256
+`16e1dea3de74f579d89a0540895142b2daf6d58e46d03cbb326d910d19b604a2`,
+all 31 build assets matched, and readiness passed. The supported release tool
+saved `/opt/jupiter/backups/ux-20261212-022ad42-before.tar`.
+The authenticated no-overlay run passed all seven route checks across the four
+synthetic organization roles at 375/768/1024/1440. In particular, Owner
+Commercial no longer overflowed at 1024. Each session logged out.
+
+Main was probed but not changed: its Web filesystem reported 0 available MiB.
+The previously published index was still live. The guarded release requires
+space on that filesystem for a backup and candidate; no files were removed or
+services restarted. Human acceptance and live Personal verification remain open.
+
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,
 `UX_WORKFLOW_20261201.md`, `UX_HELP_PERFORMANCE_20261201.md`.
