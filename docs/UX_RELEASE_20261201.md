@@ -138,6 +138,14 @@ The previously published index was still live. The guarded release requires
 space on that filesystem for a backup and candidate; no files were removed or
 services restarted. Human acceptance and live Personal verification remain open.
 
+Follow-up capacity check confirmed that `/srv/jupiter`, its backups and `/tmp`
+share `/dev/vda1` with **0 available bytes**; inodes were only 31% used.
+The candidate archive is 1,178,168 bytes, expands to 2,241,151 bytes (before
+filesystem overhead), and the current static tree occupies 8,085,504 bytes.
+The release guard now refuses writes below 64 MiB on the stage, static and
+backup filesystems. This is a deployment minimum for this patch, not an
+operational free-space target for the shared host.
+
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,
 `UX_WORKFLOW_20261201.md`, `UX_HELP_PERFORMANCE_20261201.md`.

@@ -73,16 +73,27 @@ test -z "$(find "$dist/assets" -type l -print -quit)"
 READY = r'''
 curl --silent --fail --max-time 8 "http://127.0.0.1:$port/api/v1/health/ready" >/dev/null
 '''
+DISK_GUARD = r'''
+# Do not spend the filesystem's reserved blocks using root's privileges.
+# Leave headroom for the staged bundle, expanded files, rollback tar and logs.
+for path in "$root" "$dist" "$root/backups"; do
+  available_kib=$(df -Pk "$path" | awk 'END { print $4 }')
+  if ! [[ "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < 65536 )); then
+    printf 'Insufficient space on %s: require at least 64 MiB available\n' "$path" >&2
+    exit 3
+  fi
+done
+'''
 PROBE = GUARDS + READY + r'''
 printf 'Runtime: %s\nStatic root: %s\n' "$runtime" "$dist"
 printf 'Current index: '; sha256sum "$dist/index.html" | cut -d' ' -f1
 df -Pm "$dist" | awk 'END { print "Free MiB: "$4 }'
 '''
-STAGE = GUARDS + READY + r'''
+STAGE = GUARDS + READY + DISK_GUARD + r'''
 umask 077
 mktemp -d "$root/.ux-web-XXXXXXXX"
 '''
-PUBLISH = GUARDS + r'''
+PUBLISH = GUARDS + DISK_GUARD + r'''
 archive=$5
 expected=$6
 backup=$7
