@@ -13,8 +13,8 @@ docs/UX_RELEASE_20261201.md. The read-only live role runner is ready but
 requires the ignored manifest of dedicated accounts; no prior fixture was reused.
 Synthetic Preview organization and four role accounts are now prepared for the
 human session; do not clean before handoff. The Owner Commercial 1024px fix
-is live and verified on Preview with the four synthetic roles. Main deployment
-is pending sufficient filesystem space (0 MiB available on 2026-12-12 probe).
+is live on Preview and Main, and verified on Preview with the four synthetic
+roles. Main Web-only publication passed after scoped archive retention cleanup.
 Personal Preview verification delivery is disabled; the human trial and the
 live Personal scenario remain.
 

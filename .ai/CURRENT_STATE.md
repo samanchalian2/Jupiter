@@ -1,10 +1,12 @@
 # Current State
 
-## 2026-12-12 — Owner Commercial reflow verified on Preview
+## 2026-12-12 — Owner Commercial reflow published on Preview and Main
 
 Preview Web `022ad42` and all 31 assets verified at the edge. Authenticated
 four-role browser acceptance passed at 375/768/1024/1440 without CSS overlays.
-Main was not changed because its Web filesystem reported 0 MiB available.
+After scoped retention cleanup, Main serves the same index and 31 assets.
+Only the latest rollback backup remains on Main; superseded backups were
+verified in the ignored local archive. API readiness and Arandi HTTP passed.
 See docs/UX_RELEASE_20261201.md for remaining acceptance work.
 
 ## 2026-12-01 — integrated UX Web release on Preview and main

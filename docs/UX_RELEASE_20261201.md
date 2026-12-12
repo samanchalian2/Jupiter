@@ -146,6 +146,20 @@ The release guard now refuses writes below 64 MiB on the stage, static and
 backup filesystems. This is a deployment minimum for this patch, not an
 operational free-space target for the shared host.
 
+After owner-authorized retention cleanup, Main preflight measured 1,958 MiB
+available. Archived inactive Jupiter releases and superseded backups to the
+ignored local retention directory before removing them from Main. The active
+release and `unified-20261105` were retained because the active node_modules
+links depend on the latter. No Arandi or database files were changed.
+
+Main Web publication then passed: the deployed index matched Preview
+(`16e1dea3de74f579d89a0540895142b2daf6d58e46d03cbb326d910d19b604a2`),
+all 31 assets were verified, API reported ready, and Arandi returned HTTP 200.
+The current rollback backup is `/srv/jupiter/backups/ux-20261212-022ad42-before.tar`.
+The former rollback tar was downloaded, checksum-verified and catalogued in
+the ignored local archive before removal; only the current tar remains on Main.
+Human acceptance and Preview Personal verification are still pending.
+
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,
 `UX_WORKFLOW_20261201.md`, `UX_HELP_PERFORMANCE_20261201.md`.
