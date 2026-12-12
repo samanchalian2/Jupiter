@@ -158,7 +158,31 @@ all 31 assets were verified, API reported ready, and Arandi returned HTTP 200.
 The current rollback backup is `/srv/jupiter/backups/ux-20261212-022ad42-before.tar`.
 The former rollback tar was downloaded, checksum-verified and catalogued in
 the ignored local archive before removal; only the current tar remains on Main.
-Human acceptance and Preview Personal verification are still pending.
+Human acceptance remains pending.
+
+### Preview Personal end-to-end — 2026-12-12
+
+Enabled SMTP temporarily through a runtime drop-in for
+`jupiter-ip-preview-api` only. A loopback-only SMTP inbox accepted the exact
+synthetic recipient and did not relay mail. The endpoint reported valid
+configuration; actual delivery was independently confirmed by the received
+message. Neither credentials nor verification links are in repository evidence.
+
+On the actual Preview origin, Edge verified public registration, SMTP
+`DELIVERED`, no workspace membership and HTTP 403 before verification,
+confirmation through the link and button from the SMTP message, then fresh
+login and redirect into the active Personal workspace. The account had one
+membership (`PERSONAL`, `REQUESTER`) and was not a Platform Admin. Personal
+tickets/services passed Persian RTL and no document overflow at
+375/768/1024/1440. Logout revoked the refresh session (HTTP 401 on refresh).
+Two preliminary runner attempts did not complete the UI route assertions;
+the final run waited for the actual redirect and mounted shell before checking
+the Personal routes. No payment or other tenant data was used.
+
+Removed the temporary runtime SMTP drop-in and service/capture files and
+confirmed the prior Preview readiness (`DELIVERY_DISABLED`) was restored.
+This verifies the SMTP acceptance path; no permanent external Preview mail
+relay was configured. Main was not contacted or changed in this test.
 
 Implementation details:
 `UX_SAFETY_P0_20261201.md`, `UX_ADMIN_LAYOUT_20261201.md`,

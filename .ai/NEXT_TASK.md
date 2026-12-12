@@ -15,8 +15,9 @@ Synthetic Preview organization and four role accounts are now prepared for the
 human session; do not clean before handoff. The Owner Commercial 1024px fix
 is live on Preview and Main, and verified on Preview with the four synthetic
 roles. Main Web-only publication passed after scoped archive retention cleanup.
-Personal Preview verification delivery is disabled; the human trial and the
-live Personal scenario remain.
+The live Personal scenario passed with temporary loopback SMTP on Preview;
+temporary delivery configuration was removed after testing. Human screen-reader
+and first-time usability results remain. No permanent external SMTP is configured.
 
 2026-11-30 application-wide input direction implementation/release complete.
 Web83/Console38 gates pass, static Preview/main deployed. Browser unavailable;

@@ -1,5 +1,11 @@
 # Current State
 
+## 2026-12-12 — Personal Preview SMTP and browser acceptance passed
+
+Preview-only temporary loopback SMTP and real browser signup, email validation,
+login, Personal workspace, RTL/reflow and logout passed. Preview's prior mail
+configuration was restored; Main was not touched. Human acceptance remains.
+
 ## 2026-12-12 — Owner Commercial reflow published on Preview and Main
 
 Preview Web `022ad42` and all 31 assets verified at the edge. Authenticated
