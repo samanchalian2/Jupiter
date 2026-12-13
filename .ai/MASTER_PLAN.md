@@ -68,3 +68,30 @@ provisioning, tenant setup/routing, user provisioning and directory connector,
 minimal commercial capability/usage, commercial Smart Actions, Jupiter Assist,
 platform commercial controls, product Help and final hardening. Each Goal is
 independently verified and documents Persian Help impact before the next Goal.
+
+## Post-release roadmap — Jupiter DevLoop
+
+**Status.** Approved strategic direction for future development. DevLoop sits
+alongside ITSM and J-Assist integration in the [product vision](PROJECT.md#product-vision).
+Delivery timing and implementation require separate owner approval. The approved
+integration priorities, current milestone, and release critical path stay in
+force.
+
+- **Capture and triage.** Accept bugs, suggestions, and other feedback through
+  standalone Jupiter, embedded widgets, plugins, SDKs, and APIs. Collect only
+  relevant technical context with authorization and tenant-scoped access. Use
+  Observability Hub for available technical evidence. Categorize and group
+  related reports while retaining their links to the original reporters.
+- **Turn feedback into engineering work.** Produce an actionable task with the
+  problem, permitted evidence, and acceptance criteria. Link it to GitHub Issues
+  or another issue tracker. Use a provider-independent integration for coding
+  agents such as Codex, Claude Code, Cursor, and GitHub Copilot.
+- **Follow the work through release.** Track code changes, test results, pull
+  requests, and release versions. Notify the original reporters when the outcome
+  and affected version are known.
+- **Reuse existing systems.** Build on ticketing, AI Gateway, Observability Hub,
+  SDKs, and APIs. Prefer extending these components and adding adapters where
+  needed. Offer basic capabilities for free and advanced AI capabilities as paid
+  features.
+
+This roadmap item records product intent. It authorizes documentation only.

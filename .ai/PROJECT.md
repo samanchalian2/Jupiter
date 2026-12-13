@@ -6,6 +6,21 @@ verified person may also use a private personal workspace backed by the same
 tenant-isolation boundary. Commercial AI assists, but never replaces, the
 human workflow.
 
+## Product vision
+
+Jupiter has three strategic directions. IT service management remains its
+core product, J-Assist connects service delivery with technical operations,
+and **Jupiter DevLoop** is a post-release direction for managing the path from
+user feedback to software fixes and improvements with AI coding agents.
+DevLoop should serve users through Jupiter itself and let other applications
+offer the same workflow through an embedded widget, plugin, SDK, or API.
+
+Jupiter should keep reporters informed from intake through release. Use the
+existing ticketing, AI Gateway, Observability Hub, SDKs, and APIs wherever they
+fit. Basic DevLoop features are intended to be free, with paid advanced
+intelligence. The [post-release roadmap](MASTER_PLAN.md#post-release-roadmap--jupiter-devloop)
+records the capabilities and delivery boundary.
+
 ## MVP scope
 
 Tenant-aware identity and roles; organization directories; ticket lifecycle;
