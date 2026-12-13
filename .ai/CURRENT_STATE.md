@@ -1,5 +1,12 @@
 # Current State
 
+## 2026-12-13 — customer release check; formal Staging deferred
+
+Main returned HTTP 200 on the public landing and `/platform` routes with
+normal TLS validation; API liveness/readiness passed. The served Web index
+matched the previously verified customer release; no deployment or data
+change was made. GOAL-059 Staging is deferred at the owner's request.
+
 ## 2026-12-13 — GOAL-059 staging checkpoint resumed
 
 Internal canonical DNS now reaches the current IP Preview, but strict TLS

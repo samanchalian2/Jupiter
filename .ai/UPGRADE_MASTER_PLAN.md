@@ -356,7 +356,7 @@ is complete; this does not alter the separate blocked GOAL-059 staging gate.
 
 ## GOAL-059 — Staging Release Readiness & Deployment Gate Acceptance
 
-**Status: BLOCKED (revalidated 2026-12-13).** Internal canonical DNS reaches
+**Status: DEFERRED by owner (staging prerequisites still open).** Internal canonical DNS reaches
 the existing IP Preview, but strict TLS hostname validation fails and no
 separate staging destination was identified. Formal backup/restore, monitoring
 and connector gates remain open. Under the approved resume specification,
