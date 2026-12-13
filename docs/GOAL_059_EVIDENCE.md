@@ -875,6 +875,13 @@ plus a CI job that builds revision-labelled images and verifies entry points
 and dependency resolution without deploying or publishing them. Local Docker
 was unavailable; do not infer a container pass from local TypeScript builds.
 
+Local verification: API/Web builds and typechecks, 95 Web tests, isolated
+86-migration rehearsal, cleanup and `git diff --check` passed. The API run
+reported 212 passed / 5 skipped, with one suite failing to start its compiled
+loopback AppModule fixture (`ECONNREFUSED`); the complete API gate is not
+claimed. The test database was removed and shared PostgreSQL role attributes
+were unchanged. CI run `49088001545` was started for `6f618b0`.
+
 Required next inputs/decisions:
 
 1. Confirm whether the existing Preview host may also carry a separate
