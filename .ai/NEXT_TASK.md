@@ -1,6 +1,15 @@
 # Next Task
 
-## Active — approved Jupiter UX remediation roadmap
+## Active — GOAL-059 staging resumption
+
+Official staging remains blocked at target identity and canonical TLS.
+Internal DNS resolves `jupiter.pnsoffice.ir` to the current IP Preview;
+strict HTTPS rejects the certificate hostname. Confirm the dedicated staging
+host, ingress/DNS audience and approved CA route before changing any host.
+Use the fresh checkpoint in `docs/GOAL_059_EVIDENCE.md`. Main and Arandi are
+out of scope. The unrelated UX release acceptance still awaits human results.
+
+## Separate — approved Jupiter UX remediation roadmap
 
 P0/P1/P2 Web is published on Preview and main after authenticated admin Preview,
 disposable real multi-role/browser acceptance and full release gates.

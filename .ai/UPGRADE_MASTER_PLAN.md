@@ -356,11 +356,13 @@ is complete; this does not alter the separate blocked GOAL-059 staging gate.
 
 ## GOAL-059 — Staging Release Readiness & Deployment Gate Acceptance
 
-**Status: BLOCKED (temporary IP preview deployed 2026-09-26).** An authorized
-host now runs an isolated, HTTP-only IP preview with the verified Jupiter
-dataset and loopback-only API. It is not canonical staging evidence: DNS/TLS,
-immutable registry, secret manager, managed backup/restore, monitoring/alerts
-and Windows/AD Connector host remain unavailable. See `docs/GOAL_059_EVIDENCE.md`.
+**Status: BLOCKED (revalidated 2026-12-13).** Internal canonical DNS reaches
+the existing IP Preview, but strict TLS hostname validation fails and no
+separate staging destination was identified. Formal backup/restore, monitoring
+and connector gates remain open. Under the approved resume specification,
+SHA-tagged, recorded local image identities and owner-only server-side secret
+storage can be used; an external registry and secret manager are not mandatory
+by themselves. See `docs/GOAL_059_EVIDENCE.md`.
 
 ## GOAL-058 — Full End-to-End Business Acceptance (complete)
 

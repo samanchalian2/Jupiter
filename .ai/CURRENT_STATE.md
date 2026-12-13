@@ -1,5 +1,12 @@
 # Current State
 
+## 2026-12-13 — GOAL-059 staging checkpoint resumed
+
+Internal canonical DNS now reaches the current IP Preview, but strict TLS
+hostname validation fails and an authorized separate staging destination is
+not identified. Read-only Preview inventory and local quality work only;
+Main and Arandi untouched. See docs/GOAL_059_EVIDENCE.md, section 52.
+
 ## 2026-12-12 — Personal Preview SMTP and browser acceptance passed
 
 Preview-only temporary loopback SMTP and real browser signup, email validation,

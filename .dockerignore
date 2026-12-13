@@ -1,0 +1,22 @@
+# Only inputs needed by the two workspace image builds.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/
+!apps/api/
+!apps/api/**
+!apps/web/
+!apps/web/**
+!observability/
+!observability/**
+
+# These exclusions apply even inside the source allowlist.
+**/node_modules
+**/dist
+**/coverage
+**/.git
+**/.local
+**/securedata
+**/.env*
+**/*.tsbuildinfo

@@ -847,3 +847,51 @@ Arandi site return HTTP 200, and Jupiter API/worker, Arandi, Nginx, Postfix and
 OpenDKIM services are active. No migration, PostgreSQL data, Arandi file,
 database, role or service changed. This remediation does not change
 GOAL-059's separate **BLOCKED** infrastructure verdict.
+
+## 52. Real Staging Deployment — jupiter.pnsoffice.ir (2026-12-13)
+
+**BLOCKED — canonical TLS and staging destination.** Internal DNS on the
+workstation and Preview host resolves the canonical A record to
+`172.20.190.16` (the existing HTTP Preview), with no AAAA answer in the
+workstation's internal view. Strict HTTPS failed with a certificate hostname
+mismatch. The attempted public DNS vantage was unavailable; public DNS was
+not inferred from the internal answer. No TLS bypass, proxy edit, installation,
+database connection to Staging, service restart or live deployment was done.
+Main and Arandi were not contacted or changed.
+
+Read-only Preview inventory using the ignored protected credential source:
+Ubuntu 24.04.4 LTS, 4 logical CPUs, ~3.8 GiB RAM, 5.1 GiB available on root,
+Docker 29.7.1, Compose v5.3.1, Nginx 1.24.0, PostgreSQL client 16.16. Existing
+Preview API, worker and ingress were active. The protected source contains no
+separate staging-labelled SSH record. It is ignored and `securedata/` is
+not Git tracked. The previous checkpoint's DNS/space conclusions are not
+assumed to apply to an as-yet unidentified staging host.
+
+Source baseline verified against remote `main`: `676c3284813c6819948d644aa1895e85922aeaaf`.
+The legacy image recipes did not include Observability workspace dependencies
+and copying just the API app's node_modules left pnpm links unresolved.
+Prepared workspace-aware API/worker/Web recipes and a restricted build context,
+plus a CI job that builds revision-labelled images and verifies entry points
+and dependency resolution without deploying or publishing them. Local Docker
+was unavailable; do not infer a container pass from local TypeScript builds.
+
+Required next inputs/decisions:
+
+1. Confirm whether the existing Preview host may also carry a separate
+   Staging stack or give the dedicated host and trusted SSH access via the
+   ignored protected file. Confirm corporate-only vs. public audience,
+   DNS owner, correct A target (AAAA only with working IPv6), and trusted
+   certificate issuance/renewal authority for the canonical hostname.
+2. Identify the approved isolated staging DB and migration/runtime roles,
+   plus the permitted backup destination/restore target. Identify any
+   assigned Redis/object storage and test-only SMTP/AI services; otherwise
+   provision under the approved scope or leave the related acceptance open.
+   Generate app secrets server-side; an approved owner-only env file and local
+   image IDs are allowed by the resume specification.
+3. Identify the alert receiver and rollback owner, plus a Windows Connector
+   test host and restricted lab OU/AD account. Never transmit secrets in chat.
+
+Canonical health, ingress/security headers, runtime migration, business/RLS/
+attachment and commercial/AI/Assist checks, full browser/Help/Directory
+acceptance, load smoke, observed backups/restore, monitoring/alerts, rollback,
+fixture cleanup and post-cleanup integrity are not claimed on Staging.

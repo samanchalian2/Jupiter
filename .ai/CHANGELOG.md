@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-13 — GOAL-059 staging preparation
+
+- Revalidated staging DNS and strict HTTPS; no deployment or changes to Main,
+  Arandi or Preview runtime. Prepared workspace-aware image recipes and a
+  non-deploying image CI gate. See `docs/GOAL_059_EVIDENCE.md`.
+
 ## 2026-12-01 — integrated UX Web published
 
 - Preview authenticated admin and independent real role fixture passed; copied

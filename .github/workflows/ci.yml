@@ -6,6 +6,24 @@ on:
     branches: [main]
 
 jobs:
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build candidate images without deploying
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/api/Dockerfile -t "jupiter-api:$GITHUB_SHA" .
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/web/Dockerfile -t "jupiter-web:$GITHUB_SHA" .
+      - name: Verify the API and worker entry points and workspace links
+        run: |
+          docker run --rm --entrypoint node "jupiter-api:$GITHUB_SHA" -e '
+            const fs = require("node:fs");
+            for (const file of ["dist/main.js", "dist/worker.js"]) fs.accessSync(file);
+            for (const pkg of ["@nestjs/core", "@observability/server", "@observability/contracts"]) require.resolve(pkg);
+          '
+      - name: Verify the Web entry point
+        run: docker run --rm --entrypoint sh "jupiter-web:$GITHUB_SHA" -c 'test -s /usr/share/nginx/html/index.html'
+
   quality:
     runs-on: ubuntu-latest
     # Ephemeral CI-only database, not a connection to any deployed environment.
