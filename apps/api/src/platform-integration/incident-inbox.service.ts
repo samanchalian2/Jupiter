@@ -149,6 +149,13 @@ export class IncidentInbox {
           technical_state=excluded.technical_state, technical_evidence=excluded.technical_evidence`,
         [...stream,pair.location_id,pair.service_ref,ticketId,next,view.source_version,technicalState,
           technicalState ? JSON.stringify(p.evidence) : null]);
+        // A newer authoritative image also settles pending messages it has overtaken.
+        // Keep their original receipt and digest so the sender can reconcile without resending.
+        await client.query(`UPDATE platform_incident_receipts
+          SET disposition='ignored', applied_seq=$7 WHERE organization_id=$1 AND source_installation=$2
+          AND customer_ref=$3 AND aggregate_id=$4 AND pair_id=$5 AND mapping_rev=$6
+          AND disposition='pending' AND delivery_seq<=$7 AND event_id<>$8`,
+        [...stream,pair.id,pair.mapping_rev,next,body.event_id]);
         if(ticketId&&technicalState){state='applied';localRef=ticketId;}
       }
       if(existing) {
