@@ -54,7 +54,18 @@ beforeAll(async()=>{
 },60000);
 afterAll(async()=>{
  await sdk?.shutdown();if(server){server.closeAllConnections();await new Promise<void>(done=>server.close(()=>done()));}await hub?.close();await database?.onModuleDestroy();
- if(created){await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1 AND pid<>pg_backend_pid()',[name]);await admin.query(`DROP DATABASE "${name}"`);}
+ if(created){
+  // Pool.end() may resolve after draining but before PostgreSQL observes the socket FIN.
+  // Let that shutdown finish instead of racing it with pg_terminate_backend.
+  const deadline=Date.now()+5000;
+  let remaining=0;
+  do{
+   remaining=(await admin.query<{count:number}>('SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname=$1',[name])).rows[0].count;
+   if(remaining && Date.now()<deadline)await new Promise<void>(resolve=>setTimeout(resolve,25));
+  }while(remaining && Date.now()<deadline);
+  expect(remaining,'the disposable worker database still has live connections').toBe(0);
+  await admin.query(`DROP DATABASE "${name}"`);
+ }
  if((await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount)await admin.query(`DROP ROLE "${role}"`);
  expect((await admin.query('SELECT 1 FROM pg_database WHERE datname=$1',[name])).rowCount).toBe(0);expect((await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount).toBe(0);
  await admin.end();vi.restoreAllMocks();
