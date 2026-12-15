@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { routeTemplate } from '@observability/core';
+import { startIncidentHttps } from './platform-integration/incident-https.js';
+import { IncidentInbox } from './platform-integration/incident-inbox.service.js';
 import { AppModule } from './app.module.js';
 import { applySecurityHeaders, FixedWindowRateLimiter } from './observability/request-guard.js';
 
@@ -45,6 +47,7 @@ async function bootstrap() {
   // The API is normally published through the web reverse proxy.  Binding to
   // loopback by default keeps a deployment from accidentally exposing its
   // application port when only the proxy should be reachable.
+  await startIncidentHttps(app.get(IncidentInbox));
   await app.listen(Number(process.env.API_PORT ?? 3000), process.env.API_HOST ?? '127.0.0.1');
 }
 

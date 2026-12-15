@@ -123,6 +123,16 @@ export class TicketService {
            COALESCE((SELECT max(activity.created_at) FROM ticket_activities activity WHERE activity.ticket_id=t.id AND activity.visibility='REQUESTER'),t.updated_at)) AS last_activity_at,
          requester.display_name AS requester_display_name,
          (SELECT status FROM assist_cases WHERE ticket_id=t.id) AS assist_status,
+         ${process.env.PLATFORM_INTEGRATION_ENABLED==='true' ? `
+         (SELECT jsonb_build_object('status', l.technical_state,
+           'observed_at',l.technical_evidence->>'observed_at','fresh_until',l.technical_evidence->>'fresh_until')
+          FROM platform_incident_links l
+          JOIN platform_incident_pairs p ON p.organization_id=l.organization_id
+           AND p.source_installation=l.source_installation AND p.customer_ref=l.customer_ref
+           AND p.location_id=l.location_id AND p.service_ref=l.service_ref
+          WHERE l.organization_id=t.organization_id AND l.ticket_id=t.id AND l.technical_state IS NOT NULL
+           AND p.active AND p.local_approved AND p.peer_approved
+          LIMIT 1) AS monitoring,` : ''}
          department.name AS department_name,category.name AS category_name,location.name AS location_name,
          assignee.id AS assigned_to_user_id,assignee.display_name AS assignee_display_name,
          sla.resolution_due_at,sla.warning_at,sla.breached_at,

@@ -2429,3 +2429,12 @@ overlay. The override is deliberately placed after legacy drawer rules so it
 has precedence. The backdrop's hover state is also explicitly neutral because
 it is a close button and would otherwise inherit the generic purple button
 hover treatment.
+
+## 2026-12-16 — Jupiter Platform INT-02
+
+The private integration listener receives approved J-Assist incident snapshots over
+mutual TLS. It uses existing ticket creation and submission inside the tenant
+transaction that writes the incident link and receipt. Recovery refreshes the
+monitoring summary in ticket details without changing its service status. The
+feature defaults off. Configure the local lab with [the Persian guide](../docs/PLATFORM_INCIDENTS_FA.md).
+Joint acceptance evidence and the next approved step live in Jupiter-Platform.

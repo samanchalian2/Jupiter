@@ -26,7 +26,7 @@ beforeAll(async()=>{
  const configured=new URL(databaseUrl());if(!['localhost','127.0.0.1','[::1]'].includes(configured.hostname))throw Error('LOCAL disposable host acceptance only');
  await admin.connect();connected=true;priorRole=await roleSnapshot();expect(JSON.parse(priorRole)).toHaveLength(1);
  await admin.query(`CREATE DATABASE "${name}"`);created=true;configured.pathname=`/${name}`;pool=new Pool({connectionString:configured.toString(),max:4});
- const files=(await readdir(join(process.cwd(),'migrations'))).filter(file=>file.endsWith('.sql')).sort();expect(files).toHaveLength(86);
+ const files=(await readdir(join(process.cwd(),'migrations'))).filter(file=>file.endsWith('.sql')).sort();expect(files).toHaveLength(87);
  for(const file of files){let sql=await readFile(join(process.cwd(),'migrations',file),'utf8');
   // The actual process uses the existing production role name. Grant statements
   // affect ONLY newly created objects in this disposable DB; no cluster role,
