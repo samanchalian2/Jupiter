@@ -2438,3 +2438,10 @@ transaction that writes the incident link and receipt. Recovery refreshes the
 monitoring summary in ticket details without changing its service status. The
 feature defaults off. Configure the local lab with [the Persian guide](../docs/PLATFORM_INCIDENTS_FA.md).
 Joint acceptance evidence and the next approved step live in Jupiter-Platform.
+
+## 2026-12-16 — Jupiter Platform INT-03
+
+Ticket details include a Persian evidence-only review panel for authorized staff.
+Jupiter stores the request and its dispatch intent transactionally, rechecks staff
+and pairing authority through the private peer API, and displays the returned
+evidence on the original ticket. [Persian user guide](../docs/PLATFORM_EVIDENCE_REVIEW_FA.md)

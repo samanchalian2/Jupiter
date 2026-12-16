@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
+import { InvestigationService } from './platform-integration/investigation.service.js';
+import { InvestigationController } from './platform-integration/investigation.controller.js';
 import { IncidentInbox } from './platform-integration/incident-inbox.service.js';
 import { DatabaseModule } from './database/database.module.js';
 import { TicketModule } from './tickets/ticket.module.js';
@@ -30,7 +32,7 @@ import { ObservabilityHubModule } from './observability/hub.module.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule, TicketModule, NotificationModule, ConversationModule, AttachmentModule, AiModule, TranscriptionModule, ReportingModule, OrganizationModule, KnowledgeModule, SlaModule, EmailModule, TicketIntakeModule, OrganizationApplicationModule, DirectoryConnectorModule, CommercialModule, AssistModule, AppearanceModule, ProductHelpModule, PersonalCapacityModule, PersonalPaymentModule, PersonalSupportModule, ObservabilityHubModule],
-  controllers: [HealthController],
-  providers: [IncidentInbox, HealthService, QueueWorker],
+  controllers: [HealthController, InvestigationController],
+  providers: [IncidentInbox, InvestigationService, HealthService, QueueWorker],
 })
 export class AppModule {}

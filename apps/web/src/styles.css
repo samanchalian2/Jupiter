@@ -4196,3 +4196,19 @@ button.drawer-backdrop:hover:not(:disabled),
 button.drawer-backdrop:focus-visible {
   background: rgba(15, 23, 42, 0.10);
 }
+
+.platform-evidence-review form {
+  display: grid;
+  gap: 8px;
+  max-width: 32rem;
+}
+.platform-review-result {
+  margin-block-start: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+.platform-review-result h3 { margin: 0 0 8px; }
+.platform-review-result summary { cursor: pointer; }

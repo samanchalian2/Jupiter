@@ -57,7 +57,7 @@ export class IncidentInbox {
     requireWire(used.rowCount,409,'conflict');
   }
 
-  private async scoped<T>(pair:Pair, fn:(client:PoolClient)=>Promise<T>) {
+  async scoped<T>(pair:Pair, fn:(client:PoolClient)=>Promise<T>) {
     return this.db.transaction(async client=>{
       // Lock the mapping and serialize delivery for one logical customer across API replicas.
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
