@@ -9,6 +9,9 @@ type Actor = { userId: string; organizationId: string; roles: string[] };
 export type CreateDraftData = { title:string; description:string; priority?:string; departmentId?:string; categoryId?:string; subcategoryId?:string; locationId?:string; disciplineId?:string; customFields?:Record<string,unknown>; tags?:IntakeTagInput[] };
 export type IntakeTagInput = { id?:string; name?:string; kind?:'DOMAIN'|'SERVICE_ASSET'|'ISSUE_TYPE'|'IMPACT_SCOPE'|'CONTEXT'|'OTHER' };
 const managerRoles = new Set(['ORG_ADMIN', 'SUPERVISOR']);
+const originField = (staff:boolean) => staff
+  ? 'EXISTS(SELECT 1 FROM platform_incident_links origin WHERE origin.organization_id=t.organization_id AND origin.ticket_id=t.id) AS monitoring_origin,'
+  : '';
 const workerRoles = new Set(['ORG_ADMIN', 'SUPERVISOR', 'EXPERT']);
 const readableCatalogs = new Set(['departments', 'categories', 'subcategories', 'locations', 'disciplines']);
 
@@ -123,6 +126,7 @@ export class TicketService {
            COALESCE((SELECT max(activity.created_at) FROM ticket_activities activity WHERE activity.ticket_id=t.id AND activity.visibility='REQUESTER'),t.updated_at)) AS last_activity_at,
          requester.display_name AS requester_display_name,
          (SELECT status FROM assist_cases WHERE ticket_id=t.id) AS assist_status,
+         ${originField(worker || expert)}
          ${process.env.PLATFORM_INTEGRATION_ENABLED==='true' ? `
          (SELECT jsonb_build_object('status', l.technical_state,
            'observed_at',l.technical_evidence->>'observed_at','fresh_until',l.technical_evidence->>'fresh_until')
@@ -162,6 +166,7 @@ export class TicketService {
       const conditions = '($1::uuid IS NOT NULL) AND ($2::text IS NULL OR t.status=ANY(string_to_array($2,\',\'))) AND ($3::text IS NULL OR t.priority=$3) AND ($4::text IS NULL OR (t.title ILIKE \'%\'||$4||\'%\' OR t.description ILIKE \'%\'||$4||\'%\' OR EXISTS(SELECT 1 FROM ticket_tag_links search_link JOIN ticket_tags search_tag ON search_tag.id=search_link.tag_id WHERE search_link.ticket_id=t.id AND search_tag.name ILIKE \'%\'||$4||\'%\'))) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM ticket_tag_links filter_link WHERE filter_link.ticket_id=t.id AND filter_link.tag_id=$5))';
       const orderBy = filters.sort === 'oldest' ? 't.created_at ASC' : filters.sort === 'priority' ? "CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'NORMAL' THEN 3 ELSE 4 END, t.created_at DESC" : filters.sort === 'recent' ? 'last_activity_at DESC,t.created_at DESC' : 't.created_at DESC';
       const fields = `t.id,t.ticket_number,t.title,t.description,t.status,t.priority,t.requester_user_id,t.created_at,t.updated_at,
+        ${originField(actor.roles.some(role=>managerRoles.has(role) || role==="EXPERT"))}
         GREATEST(t.updated_at,
           COALESCE((SELECT max(message.created_at) FROM ticket_messages message WHERE message.ticket_id=t.id),t.updated_at),
           COALESCE((SELECT max(activity.created_at) FROM ticket_activities activity WHERE activity.ticket_id=t.id AND activity.visibility='REQUESTER'),t.updated_at)) AS last_activity_at,
@@ -182,6 +187,7 @@ export class TicketService {
       const base = '($1::uuid IS NOT NULL) AND ($2::text IS NULL OR t.status=ANY(string_to_array($2,\',\'))) AND ($3::text IS NULL OR t.priority=$3) AND ($4::text IS NULL OR (t.title ILIKE \'%\'||$4||\'%\' OR t.description ILIKE \'%\'||$4||\'%\' OR EXISTS(SELECT 1 FROM ticket_tag_links search_link JOIN ticket_tags search_tag ON search_tag.id=search_link.tag_id WHERE search_link.ticket_id=t.id AND search_tag.name ILIKE \'%\'||$4||\'%\'))) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM ticket_tag_links filter_link WHERE filter_link.ticket_id=t.id AND filter_link.tag_id=$5))';
       const orderBy = filters.sort === 'oldest' ? 't.created_at ASC' : filters.sort === 'priority' ? "CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'NORMAL' THEN 3 ELSE 4 END, t.created_at DESC" : filters.sort === 'recent' ? 'last_activity_at DESC,t.created_at DESC' : 't.created_at DESC';
       const fields = `t.id,t.ticket_number,t.title,t.description,t.status,t.priority,t.requester_user_id,t.created_at,t.updated_at,
+        ${originField(actor.roles.some(role=>managerRoles.has(role) || role==="EXPERT"))}
         GREATEST(t.updated_at,
           COALESCE((SELECT max(message.created_at) FROM ticket_messages message WHERE message.ticket_id=t.id),t.updated_at),
           COALESCE((SELECT max(activity.created_at) FROM ticket_activities activity WHERE activity.ticket_id=t.id AND activity.visibility='REQUESTER'),t.updated_at)) AS last_activity_at,

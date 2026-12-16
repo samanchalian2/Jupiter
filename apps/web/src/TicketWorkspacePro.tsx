@@ -529,6 +529,7 @@ function ScopedTicketWorkspace({
                       #{ticket.ticket_number}
                     </span>
                     <strong>{ticket.title}</strong>
+                    {ticket.monitoring_origin&&<span className="platform-ticket-source">گزارش پایش J-Assist</span>}
                   </div>
                   <div className="history-ticket-meta">
                     <span

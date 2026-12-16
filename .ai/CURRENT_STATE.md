@@ -1,5 +1,9 @@
 # Current State
 
+## 2026-12-16 — INT-04 integration operator view
+
+Organization supervisors and admins can check current J-Assist connectivity and delivery from the existing organization dashboard. Ticket source and the shortcut to scoped review are available on monitoring tickets. Shared acceptance and CI are recorded in Jupiter-Platform. GOAL-059 remains deferred.
+
 ## 2026-12-13 — customer release check; formal Staging deferred
 
 Main returned HTTP 200 on the public landing and `/platform` routes with

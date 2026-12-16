@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import type { DeliveryReason } from './operator-observation.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { TicketActor } from '../tickets/ticket-actor.service.js';
 import { IncidentInbox, type Pair } from './incident-inbox.service.js';
@@ -258,12 +259,13 @@ export class InvestigationService {
     return pair;
   }
 
-  async finish(row:Review,status:'accepted'|'failed'|'revoked'|'expired'|'queued',receipt?:string) {
+  async finish(row:Review,status:'accepted'|'failed'|'revoked'|'expired'|'queued',receipt?:string,reason:DeliveryReason|null=null) {
     // The result may arrive before the acceptance receipt. A late ACK must not replace it.
     await this.db.query(`UPDATE platform_investigations
      SET status=CASE WHEN status='queued' THEN $3 ELSE status END, peer_receipt_id=COALESCE(peer_receipt_id,$4),
+      delivery_reason=CASE WHEN status='queued' THEN $6 ELSE delivery_reason END,
       lease=NULL,lease_until=NULL,next_attempt_at=now()+($5::int * interval '1 second')
      WHERE id=$1 AND lease=$2`,
-    [row.id,row.lease,status,receipt??null,Math.min(30,2**row.attempts)+Math.floor(Math.random()*3)]);
+    [row.id,row.lease,status,receipt??null,Math.min(30,2**row.attempts)+Math.floor(Math.random()*3),reason]);
   }
 }

@@ -1,3 +1,5 @@
+import { OperatorStatusController } from './platform-integration/operator-status.controller.js';
+import { OperatorStatusService } from './platform-integration/operator-status.service.js';
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
 import { InvestigationService } from './platform-integration/investigation.service.js';
@@ -32,7 +34,7 @@ import { ObservabilityHubModule } from './observability/hub.module.js';
 
 @Module({
   imports: [DatabaseModule, AuthModule, TicketModule, NotificationModule, ConversationModule, AttachmentModule, AiModule, TranscriptionModule, ReportingModule, OrganizationModule, KnowledgeModule, SlaModule, EmailModule, TicketIntakeModule, OrganizationApplicationModule, DirectoryConnectorModule, CommercialModule, AssistModule, AppearanceModule, ProductHelpModule, PersonalCapacityModule, PersonalPaymentModule, PersonalSupportModule, ObservabilityHubModule],
-  controllers: [HealthController, InvestigationController],
-  providers: [IncidentInbox, InvestigationService, HealthService, QueueWorker],
+  controllers: [HealthController, InvestigationController, OperatorStatusController],
+  providers: [IncidentInbox, InvestigationService, OperatorStatusService, HealthService, QueueWorker],
 })
 export class AppModule {}
