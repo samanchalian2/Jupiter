@@ -20,7 +20,7 @@ const pairSelect = `SELECT p.*, l.name AS site_label FROM platform_incident_pair
 
 const localDelivery = `
   WITH message AS (
-    SELECT id, attempts, peer_receipt_id AS receipt, correlation_id AS correlation, delivery_reason,
+    SELECT id, attempts, peer_receipt_id AS receipt, correlation_id AS correlation, delivery_reason, status='revoked' AS revoked,
       CASE WHEN status='revoked' THEN 'review'
            WHEN peer_receipt_id IS NOT NULL THEN 'delivered'
            WHEN status='expired' THEN 'expired'
@@ -42,9 +42,9 @@ const localDelivery = `
     FROM message
   )
   SELECT 'request' AS kind, status, total::integer AS count, changed AS "changedAt", attempts,
-    CASE WHEN status='expired' THEN 'expired' WHEN status='review' AND receipt IS NOT NULL THEN 'denied' ELSE delivery_reason END AS reason,
-    CASE WHEN status<>'review' THEN receipt END AS receipt,
-    CASE WHEN status<>'review' THEN correlation END AS correlation
+    CASE WHEN status='expired' THEN 'expired' WHEN revoked THEN 'denied' ELSE delivery_reason END AS reason,
+    CASE WHEN NOT revoked THEN receipt END AS receipt,
+    CASE WHEN NOT revoked THEN correlation END AS correlation
   FROM ranked WHERE position=1`;
 
 async function employee(c:PoolClient,actor:TicketActor) {
@@ -94,7 +94,7 @@ export class OperatorStatusService {
     // Only the granted request performs mTLS. Browser reloads and API replicas share this cooldown.
     const claimed=await this.db.withOrganization(org,async c=>{
       await employee(c,actor);
-      const current=(await c.query<LocalPair>(pairSelect+' AND p.id=$2 FOR SHARE OF p',[org,pair.id])).rows[0];
+      const current=(await c.query<LocalPair>(pairSelect+' AND p.id=$2',[org,pair.id])).rows[0];
       if(!current?.active || !current.local_approved || !current.peer_approved || binding(current)!==bound) throw unavailable();
       return (await c.query<{lease:string}>(`INSERT INTO platform_operator_observations
         (organization_id,pair_id,binding,check_started_at) VALUES($1,$2,$3,clock_timestamp())
@@ -117,7 +117,7 @@ export class OperatorStatusService {
     }
     return this.db.withOrganization(org,async c=>{
       await employee(c,actor);
-      const current=(await c.query<LocalPair>(pairSelect+' AND p.id=$2 FOR SHARE OF p',[org,pair.id])).rows[0];
+      const current=(await c.query<LocalPair>(pairSelect+' AND p.id=$2',[org,pair.id])).rows[0];
       if(!enabled()) return {...base,enabled:false,state:'disabled'};
       if(!current?.active || !current.local_approved || !current.peer_approved || binding(current)!==bound) {
         return {...base,state:'authorization',mapping:false};
