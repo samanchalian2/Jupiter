@@ -1,5 +1,9 @@
 # Current State
 
+## 2026-12-16 — INT-06 review admission
+
+New evidence-review requests are bounded per active pair revision. The admission transaction rechecks ticket authority and mapping after acquiring the pair lock. Existing requests and receipts remain recoverable. The wire contract remains 1.0.0. Shared Gate A acceptance is recorded in Jupiter-Platform.
+
 ## 2026-12-16 — INT-04 integration operator view
 
 Organization supervisors and admins can check current J-Assist connectivity and delivery from the existing organization dashboard. Ticket source and the shortcut to scoped review are available on monitoring tickets. Shared acceptance and CI are recorded in Jupiter-Platform. GOAL-059 remains deferred.

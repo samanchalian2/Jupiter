@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, HttpException, HttpStatus } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import type { DeliveryReason } from './operator-observation.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -9,6 +9,7 @@ import { isoUtc, messageTime, requireWire, sha256, uuid, version, type Evidence,
 
 const enabled = () => process.env.PLATFORM_INTEGRATION_ENABLED==='true';
 const openStates = ['queued','accepted','investigating'];
+const pairReviewLimit = 128;
 type Status = 'queued'|'accepted'|'investigating'|'completed'|'insufficient'|'failed'|'expired'|'revoked';
 type Review = {
   id:string; organization_id:string; ticket_id:string; pair_id:string; mapping_rev:string;
@@ -102,6 +103,10 @@ export class InvestigationService {
       // Serialize within the actual ticket even if the request uses a second client key.
       await c.query('SELECT id FROM tickets WHERE organization_id=$1 AND id=$2 FOR UPDATE',[actor.organizationId,ticket]);
       if(!await this.allowed(c,actor.organizationId,ticket,actor.userId)) throw unavailable();
+      if(!(await this.options(c,actor.organizationId,ticket)).some(row=>row.id===pairId)) throw unavailable();
+      // Ticket locks handle retries; the pair lock serializes admission across different tickets.
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('platform-review:' || $1,0))",[pairId]);
+      if(!await this.allowed(c,actor.organizationId,ticket,actor.userId)) throw unavailable();
       const pair=(await this.options(c,actor.organizationId,ticket)).find(row=>row.id===pairId);
       if(!pair) throw unavailable();
       const existing=(await c.query<{id:string;pair_id:string}>(`SELECT id,pair_id FROM platform_investigations
@@ -112,9 +117,14 @@ export class InvestigationService {
         return {id:existing.id};
       }
       const pending=(await c.query<{id:string}>(`SELECT id FROM platform_investigations WHERE organization_id=$1
-        AND ticket_id=$2 AND pair_id=$3 AND actor_id=$4 AND expires_at>now() AND status=ANY($5)`,
-      [actor.organizationId,ticket,pairId,actor.userId,openStates])).rows[0];
+        AND ticket_id=$2 AND pair_id=$3 AND actor_id=$4 AND expires_at>now() AND status=ANY($5)
+        AND mapping_rev=$6 AND location_id=$7`,
+      [actor.organizationId,ticket,pairId,actor.userId,openStates,pair.mapping_rev,pair.location_id])).rows[0];
       if(pending) return {id:pending.id};
+      const full=await c.query(`SELECT 1 FROM platform_investigations
+        WHERE organization_id=$1 AND pair_id=$2 AND mapping_rev=$3 AND expires_at>now() AND status=ANY($4)
+        OFFSET $5 LIMIT 1`,[actor.organizationId,pairId,pair.mapping_rev,openStates,pairReviewLimit-1]);
+      if(full.rowCount) throw new HttpException('صف بررسی این سرویس پر است. کمی بعد دوباره تلاش کنید.',HttpStatus.TOO_MANY_REQUESTS);
       const id=randomUUID(), event=randomUUID(), grant=randomUUID(), correlation=randomUUID();
       const instance=process.env.PLATFORM_INTEGRATION_INSTANCE;
       if(!instance) throw unavailable();
