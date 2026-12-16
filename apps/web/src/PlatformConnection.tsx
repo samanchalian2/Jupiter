@@ -50,7 +50,7 @@ type Overview = {
   local?:Group[]; remote?:Group[]|null;
 };
 
-const dateFormat = new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'short'});
+const dateFormat = new Intl.DateTimeFormat('fa-IR',{dateStyle:'short',timeStyle:'medium'});
 const countFormat = new Intl.NumberFormat('fa-IR');
 
 function Moment({value}:{value?:string|null}) {
