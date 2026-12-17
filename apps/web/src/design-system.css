@@ -1198,3 +1198,13 @@ dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
   margin: 5px 0 0;
   color: var(--text-muted);
 }
+
+.platform-ticket-monitoring-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.platform-review-history {
+  margin-block-start: 12px;
+}

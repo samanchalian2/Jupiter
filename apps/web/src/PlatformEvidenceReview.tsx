@@ -14,8 +14,41 @@ const states:Record<string,string> = {
   completed:'بررسی تکمیل شد', insufficient:'اطلاعات کافی نیست', failed:'ارسال یا بررسی ناموفق بود',
   expired:'مهلت بررسی تمام شد', revoked:'مجوز بررسی پایان یافت',
 };
-const readings = {up:'در دسترس بود',down:'در دسترس نبود',degraded:'افت عملکرد ثبت شد'};
+const readings = {up:'در دسترس بود',down:'در دسترس نبود',degraded:'دچار افت عملکرد بود'};
 const date=(value:string)=>new Date(value).toLocaleString('fa-IR');
+
+function ReviewResult({ review, busy, onRevoke }: { review: Review; busy: boolean; onRevoke: (id: string) => void }) {
+  const evidence = review.evidence.filter(sample => Date.parse(sample.fresh_until) > Date.now());
+  const status = review.status === 'completed' && !evidence.length ? 'insufficient' : review.status;
+  const newRequestNeeded = status === 'insufficient' || status === 'expired';
+  return (
+    <article className="platform-review-result">
+      <h3>{states[status] ?? 'وضعیت نامشخص'}</h3>
+      {review.site && <p>{review.site} / {review.service}</p>}
+      <p className="hint">زمان درخواست <time dateTime={review.createdAt}>{date(review.createdAt)}</time></p>
+      {evidence.length > 0 && (
+        <p>در زمان اندازه‌گیری، سرویس {Array.from(new Set(evidence.map(sample => readings[sample.status]))).join('، ')}.</p>
+      )}
+      {status === 'insufficient' && <p>{review.lastObservedAt
+        ? 'اعتبار اندازه‌گیری‌های این بررسی پایان یافته است.'
+        : 'هنگام بررسی، اندازه‌گیری تازه و کافی برای این سرویس در J-Assist وجود نداشت.'}</p>}
+      {newRequestNeeded && <p>پس از ثبت اندازه‌گیری تازه در J-Assist، از همین تیکت دوباره درخواست بررسی کنید.</p>}
+      {review.lastObservedAt && <p>زمان آخرین اندازه‌گیری این بررسی <time dateTime={review.lastObservedAt}>{date(review.lastObservedAt)}</time></p>}
+      {review.delivered && <p className="hint">J-Assist دریافت درخواست را تأیید کرد.</p>}
+      {(evidence.length > 0 || review.receipt) && <details>
+        <summary>جزئیات فنی</summary>
+        {evidence.map(sample => <p key={sample.ref}>
+          {readings[sample.status]}، زمان مشاهده <time dateTime={sample.observed_at}>{date(sample.observed_at)}</time>، معتبر تا{' '}
+          <time dateTime={sample.fresh_until}>{date(sample.fresh_until)}</time>. مرجع مشاهده <bdi>{sample.ref}</bdi>
+        </p>)}
+        {review.receipt && <p>شناسهٔ رسید <bdi>{review.receipt}</bdi></p>}
+      </details>}
+      {review.canRevoke && <Button type="button" variant="secondary" disabled={busy} onClick={() => onRevoke(review.id)}>
+        {['queued', 'accepted', 'investigating'].includes(status) ? 'لغو بررسی' : 'لغو دسترسی به نتیجه'}
+      </Button>}
+    </article>
+  );
+}
 
 export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:string}) {
   const [data,setData]=useState<Overview|null>(null);
@@ -23,16 +56,23 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const key=useRef<string|null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const visible = useRef(false);
   const path='/tickets/'+ticketId+'/platform-reviews';
   const refresh=async(signal?:AbortSignal)=>{
     try {
       const current=await request(path,actor.session,actor.organizationId,{signal}) as Overview;
       if(signal?.aborted) return;
       setData(current);
+      setUnavailable(false);
+      visible.current = current.options.length > 0 || current.reviews.length > 0;
       setPairId(previous=>current.options.some(option=>option.pairId===previous)
         ? previous : current.options.length===1 ? current.options[0].pairId : '');
     } catch {
-      if(!signal?.aborted) setData(null);
+      if(!signal?.aborted) {
+        setData(null);
+        setUnavailable(visible.current);
+      }
     }
   };
   useEffect(()=>{
@@ -41,7 +81,13 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
     const timer=setInterval(()=>void refresh(controller.signal),4000);
     return ()=>{controller.abort();clearInterval(timer);};
   },[ticketId,actor.organizationId,actor.session]);
-  if(!data || (!data.options.length && !data.reviews.length)) return null;
+  if (!data) return unavailable ? <Card>
+    <section aria-label="بررسی فنی سرویس">
+      <h2>بررسی فنی سرویس</h2>
+      <p role="status">اطلاعات بررسی در دسترس نیست. کمی صبر کنید تا صفحه دوباره آن را دریافت کند.</p>
+    </section>
+  </Card> : null;
+  if (!data.options.length && !data.reviews.length) return null;
 
   const start=async (event:React.FormEvent)=>{
     event.preventDefault();
@@ -70,7 +116,7 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
   return <Card>
     <section className="platform-evidence-review" dir="rtl" aria-label="بررسی فنی سرویس">
       <h2>بررسی فنی سرویس</h2>
-      <p>شواهد موجود سرویس انتخاب‌شده بررسی و نتیجه در همین تیکت نمایش داده می‌شود.</p>
+      <p>J-Assist اندازه‌گیری‌های ثبت‌شدهٔ سرویس انتخابی را بررسی می‌کند. نتیجه در همین تیکت نمایش داده می‌شود.</p>
       {!!data.options.length&&<form onSubmit={start}>
         <label htmlFor="evidence-review-pair">محل و سرویس</label>
         <select id="evidence-review-pair" value={pairId} disabled={busy} onChange={event=>{
@@ -82,29 +128,13 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
         <Button type="submit" disabled={!pairId||busy}>تأیید و درخواست بررسی</Button>
       </form>}
       <p role="status">{message}</p>
-      {data.reviews.map(review=>{
-        const evidence=review.evidence.filter(sample=>Date.parse(sample.fresh_until)>Date.now());
-        const status=review.status==='completed' && !evidence.length ? 'insufficient' : review.status;
-        return <article key={review.id} className="platform-review-result">
-          <div>
-            <h3>{states[status]??'وضعیت نامشخص'}</h3>
-            {review.site&&<p>{review.site} / {review.service}</p>}
-            {evidence.length>0&&<p>مشاهدهٔ ثبت‌شدهٔ سرویس {Array.from(new Set(evidence.map(sample=>readings[sample.status]))).join('، ')}</p>}
-            {status==='insufficient'&&<p>برای بیان وضعیت همین سرویس شاهد تازه و کافی در دسترس نبود.</p>}
-            {review.delivered&&<p>دریافت درخواست در سامانهٔ پایش تأیید شد.</p>}
-            {review.lastObservedAt&&<p>آخرین مشاهده <time dateTime={review.lastObservedAt}>{date(review.lastObservedAt)}</time></p>}
-            {(evidence.length>0 || review.receipt)&&<details>
-              <summary>جزئیات فنی</summary>
-              {evidence.map(sample=><p key={sample.ref}>
-                {readings[sample.status]}، زمان مشاهده <time dateTime={sample.observed_at}>{date(sample.observed_at)}</time>، معتبر تا{' '}
-                <time dateTime={sample.fresh_until}>{date(sample.fresh_until)}</time>. مرجع مشاهده <bdi>{sample.ref}</bdi>
-              </p>)}
-              {review.receipt&&<p>شناسهٔ رسید <bdi>{review.receipt}</bdi></p>}
-            </details>}
-            {review.canRevoke&&<Button type="button" variant="secondary" disabled={busy} onClick={()=>void cancel(review.id)}>لغو بررسی</Button>}
-          </div>
-        </article>;
-      })}
+      {data.reviews[0] && <ReviewResult review={data.reviews[0]} busy={busy} onRevoke={id => void cancel(id)} />}
+      {data.reviews.length > 1 && <details className="platform-review-history">
+        <summary>بررسی‌های قبلی ({(data.reviews.length - 1).toLocaleString('fa-IR')})</summary>
+        {data.reviews.slice(1).map(review => (
+          <ReviewResult key={review.id} review={review} busy={busy} onRevoke={id => void cancel(id)} />
+        ))}
+      </details>}
     </section>
   </Card>;
 }

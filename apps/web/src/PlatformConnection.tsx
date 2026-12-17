@@ -180,8 +180,8 @@ function ConnectionCard({actor}:{actor:Actor}) {
             <div><dt>آخرین بررسی اتصال</dt><dd><Moment value={view.checkedAt}/></dd></div>
             <div><dt>آخرین ارتباط تأییدشده</dt><dd><Moment value={view.lastContactAt}/></dd></div>
             <div><dt>آخرین تحویل موفق</dt><dd><Moment value={view.lastDeliveryAt}/></dd></div>
-            <div><dt>سازگاری قرارداد</dt><dd>{remoteReady && view.compatible===true?'سازگار':remoteReady && view.compatible===false?'ناسازگار':'تأیید نشده'}</dd></div>
-            <div><dt>نگاشت محل و سرویس</dt><dd>{remoteReady && view.mapping===true?'تأیید شد':view.mapping===false?'مجاز نیست یا تطبیق ندارد':'تأیید نشده'}</dd></div>
+            <div><dt>سازگاری قرارداد</dt><dd>{remoteReady && view.compatible===true?'سازگار':remoteReady && view.compatible===false?'ناسازگار':'در این بررسی قابل تأیید نبود'}</dd></div>
+            <div><dt>نگاشت محل و سرویس</dt><dd>{remoteReady && view.mapping===true?'تأیید شد':remoteReady && view.mapping===false?'مجاز نیست یا تطبیق ندارد':'در این بررسی قابل تأیید نبود'}</dd></div>
           </dl>
           {view.local&&<details className="platform-delivery">
             <summary>وضعیت تحویل پیام‌ها</summary>
