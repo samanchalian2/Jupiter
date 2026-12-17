@@ -10,6 +10,14 @@ const toHex = ({ r, g, b }: Rgb) => `#${[r, g, b].map((channel) => Math.round(ch
 const mix = (from: string, to: string, amount: number) => { const start = toRgb(from); const end = toRgb(to); return toHex({ r: start.r + (end.r - start.r) * amount, g: start.g + (end.g - start.g) * amount, b: start.b + (end.b - start.b) * amount }); };
 const luminanceChannel = (channel: number) => { const value = channel / 255; return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; };
 export const contrastRatio = (left: string, right: string) => { const luminance = (value: string) => { const rgb = toRgb(value); return 0.2126 * luminanceChannel(rgb.r) + 0.7152 * luminanceChannel(rgb.g) + 0.0722 * luminanceChannel(rgb.b); }; const [lighter, darker] = [luminance(left), luminance(right)].sort((a, b) => b - a); return (lighter + 0.05) / (darker + 0.05); };
+
+function interactionColor(primary: string, toward: string, amount: number, foreground: string) {
+  const preferred = mix(primary, toward, amount);
+  if (preferred !== primary && contrastRatio(preferred, foreground) >= 4.5) return preferred;
+  const alternate = mix(primary, toward === LIGHT_SURFACE ? '#000000' : LIGHT_SURFACE, amount);
+  return contrastRatio(alternate, foreground) >= 4.5 ? alternate : primary;
+}
+
 export type DerivedPrimaryTokens = { primary: string; primaryHover: string; primaryActive: string; primarySubtle: string; primaryBorder: string; primaryText: string; onPrimary: string };
 export function derivePrimaryTokens(primary: string, mode: ThemeMode = 'light'): DerivedPrimaryTokens {
   const canonical = primary.toUpperCase(); const whiteContrast = contrastRatio(canonical, LIGHT_SURFACE); const darkContrast = contrastRatio(canonical, DARK_ON_PRIMARY); const onPrimary = whiteContrast >= 4.5 ? LIGHT_SURFACE : darkContrast >= 4.5 ? DARK_ON_PRIMARY : null;
@@ -18,8 +26,8 @@ export function derivePrimaryTokens(primary: string, mode: ThemeMode = 'light'):
   if (contrastRatio(primaryText, LIGHT_SURFACE) < 4.5) for (let amount = 0.01; amount <= 1; amount += 0.01) { const candidate = mix(canonical, DARK_ON_PRIMARY, amount); if (contrastRatio(candidate, LIGHT_SURFACE) >= 4.5) { primaryText = candidate; break; } }
   if (canonical === JUPITER_PRIMARY && mode === 'dark') return { primary: JUPITER_PRIMARY, primaryHover: '#6D627D', primaryActive: '#61566F', primarySubtle: '#29242E', primaryBorder: '#51465A', primaryText: '#E5DCEB', onPrimary: LIGHT_SURFACE };
   if (canonical === JUPITER_PRIMARY) return { primary: JUPITER_PRIMARY, primaryHover: '#6D627D', primaryActive: '#61566F', primarySubtle: '#F4F1F6', primaryBorder: '#D9D1E0', primaryText: JUPITER_PRIMARY, onPrimary: LIGHT_SURFACE };
-  if (mode === 'dark') return { primary: canonical, primaryHover: mix(canonical, '#FFFFFF', 0.1), primaryActive: mix(canonical, DARK_ON_PRIMARY, 0.12), primarySubtle: mix(canonical, '#1A181E', 0.84), primaryBorder: mix(canonical, '#1A181E', 0.62), primaryText: mix(canonical, '#FFFFFF', 0.35), onPrimary };
-  return { primary: canonical, primaryHover: mix(canonical, '#000000', 0.15), primaryActive: mix(canonical, '#000000', 0.28), primarySubtle: mix(canonical, LIGHT_SURFACE, 0.92), primaryBorder: mix(canonical, LIGHT_SURFACE, 0.72), primaryText, onPrimary };
+  if (mode === 'dark') return { primary: canonical, primaryHover: interactionColor(canonical, LIGHT_SURFACE, 0.1, onPrimary), primaryActive: interactionColor(canonical, DARK_ON_PRIMARY, 0.12, onPrimary), primarySubtle: mix(canonical, '#1A181E', 0.84), primaryBorder: mix(canonical, '#1A181E', 0.62), primaryText: mix(canonical, LIGHT_SURFACE, 0.35), onPrimary };
+  return { primary: canonical, primaryHover: interactionColor(canonical, '#000000', 0.15, onPrimary), primaryActive: interactionColor(canonical, '#000000', 0.28, onPrimary), primarySubtle: mix(canonical, LIGHT_SURFACE, 0.92), primaryBorder: mix(canonical, LIGHT_SURFACE, 0.72), primaryText, onPrimary };
 }
 let activeAppearance: PlatformAppearanceValue | null = null;
 export function getThemeMode(): ThemeMode { try { return localStorage.getItem('jupiter.theme-mode') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } }

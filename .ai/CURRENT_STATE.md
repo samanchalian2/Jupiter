@@ -1,5 +1,9 @@
 # Current State
 
+## 2026-12-17 — Gate A button feedback
+
+The Gate A Web follow-up uses the shared ghost button for Request Details. Native hover changes the default button fill only, while styled controls retain their own colors. The shared variants preserve readable text and glyphs across hover and keyboard focus, including custom primary palettes. Validated in the local acceptance lab.
+
 ## 2026-12-16 — INT-06 review admission
 
 New evidence-review requests are bounded per active pair revision. The admission transaction rechecks ticket authority and mapping after acquiring the pair lock. Existing requests and receipts remain recoverable. The wire contract remains 1.0.0. Shared Gate A acceptance is recorded in Jupiter-Platform.

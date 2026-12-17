@@ -30,4 +30,11 @@ describe('interactive control contrast', () => {
     expect(legacyStyles).toMatch(/button:hover:not\(:disabled\)\s*>\s*svg[\s\S]*?stroke:\s*currentColor/);
     expect(designSystemStyles).toMatch(/\.icon-button:hover:not\(:disabled\)\s*>\s*svg[\s\S]*?stroke:\s*currentColor/);
   });
+
+  it('lets custom buttons retain their own fill and foreground during native hover', () => {
+    const fallback = interactiveRules(legacyStyles)
+      .find(({ selector }) => selector.startsWith('button:where(:enabled:hover,'));
+    expect(fallback?.declarations).toContain('--native-button-fill: var(--primary-dark)');
+    expect(fallback?.declarations).not.toMatch(/^\s*(?:background(?:-color)?|color)\s*:/m);
+  });
 });
