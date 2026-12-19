@@ -1,5 +1,13 @@
 # Current State
 
+## 2026-12-17 — Gate A ticket feedback
+
+Ticket monitoring shows the last observed recovery even after its data expires and offers a refresh on the current ticket. The shortcut names its Details tab destination. Technical review displays the latest request first, with older requests in history and explicit guidance when measurements are missing or expired. The reply form follows the conversation in normal page flow. Gate A evidence is recorded in Jupiter-Platform.
+
+## 2026-12-17 — Gate A button feedback
+
+The Gate A Web follow-up uses the shared ghost button for Request Details. Native hover changes the default button fill only, while styled controls retain their own colors. The shared variants preserve readable text and glyphs across hover and keyboard focus, including custom primary palettes. Validated in the local acceptance lab.
+
 ## 2026-12-16 — INT-06 review admission
 
 New evidence-review requests are bounded per active pair revision. The admission transaction rechecks ticket authority and mapping after acquiring the pair lock. Existing requests and receipts remain recoverable. The wire contract remains 1.0.0. Shared Gate A acceptance is recorded in Jupiter-Platform.

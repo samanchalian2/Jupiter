@@ -13,4 +13,14 @@ describe('appearance tokens', () => {
     expect(tokens.onPrimary).toBe('#211D25');
     expect(contrastRatio(tokens.primaryText,'#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('preserves readable hover and active colors near the custom palette contrast limits', () => {
+    for (const primary of ['#707070', '#898989', '#FFFFFF', '#000000', '#38758A']) {
+      for (const mode of ['light', 'dark'] as const) {
+        const { primaryHover, primaryActive, onPrimary } = derivePrimaryTokens(primary, mode);
+        expect(contrastRatio(primaryHover, onPrimary)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(primaryActive, onPrimary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });
