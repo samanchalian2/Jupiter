@@ -3277,6 +3277,21 @@ summary:focus-visible {
   border-radius: 999px;
   font-size: 0.72rem;
 }
+.active-ticket-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+}
+.active-ticket-filters > span {
+  background: var(--surface-muted);
+  border-radius: 8px;
+  padding: 5px 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.active-ticket-filters bdi { font-weight: 700; }
 .ticket-filter-bar {
   display: flex;
   align-items: center;
