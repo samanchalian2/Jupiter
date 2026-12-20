@@ -78,6 +78,7 @@ function ScopedTicketWorkspace({
     () =>
       savedFilters() ?? { status: "", priority: "", tag: "", query: "", sort: "recent" },
   );
+  const searchField = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState(filters.query);
   const [page, setPage] = useState(1);
   const [checked, setChecked] = useState<string[]>([]);
@@ -105,6 +106,13 @@ function ScopedTicketWorkspace({
   const loading = list.loading;
   const views = savedViews.data ?? [];
   const tags = vocabulary.data ?? [];
+  useEffect(() => {
+    if (!filters.tag || !vocabulary.data || vocabulary.failure || vocabulary.loading) return;
+    if (!vocabulary.data.some(tag => tag.id === filters.tag)) {
+      setPage(1);
+      setFilters(current => ({ ...current, tag: "" }));
+    }
+  }, [filters.tag, vocabulary.data, vocabulary.failure, vocabulary.loading]);
   const selected = detail.data;
   const activeReceipt = receipt && receipt.id === ticketId ? receipt : undefined;
   useEffect(() => {
@@ -158,6 +166,20 @@ function ScopedTicketWorkspace({
     { value: "WAITING_FOR_REQUESTER", label: "منتظر پاسخ" },
     { value: "RESOLVED,CLOSED", label: "حل‌شده" },
   ];
+  const tagName = tags.find(tag => tag.id === filters.tag)?.name;
+  const constraints = [
+    ["وضعیت", statusTabs.find(item => item.value === filters.status && filters.status)?.label || statusLabels[filters.status]],
+    ["اولویت", priorityLabels[filters.priority]],
+    ["برچسب", filters.tag && (tagName || (vocabulary.loading ? "در حال دریافت…" : "نام در دسترس نیست"))],
+    ["جست‌وجو", filters.query.trim()],
+  ].filter(([, value]) => value);
+  const clearConstraints = () => {
+    setFilters(current => ({...current, status:"", priority:"", tag:"", query:""}));
+    setSearch("");
+    setPage(1);
+    setChecked([]);
+    searchField.current?.focus();
+  };
   const setStatusTab = (value: string) => {
     setPage(1);
     setFilters({ ...filters, status: value });
@@ -323,7 +345,7 @@ function ScopedTicketWorkspace({
           <label className="ticket-search">
             <Search size={17} />
             <span className="sr-only">جست‌وجوی تیکت</span>
-            <input dir="auto"
+            <input dir="auto" ref={searchField}
               value={search}
               onChange={(event) =>
                 setSearch(event.target.value)
@@ -443,6 +465,14 @@ function ScopedTicketWorkspace({
             )}
           </div>
         </form>
+        {constraints.length > 0 && (
+          <section aria-label="فیلترهای فعال" className="active-ticket-filters">
+            {constraints.map(([label, value]) => (
+              <span key={label}>{label} <bdi>{value}</bdi></span>
+            ))}
+            <Button type="button" variant="ghost" onClick={clearConstraints}>پاک‌کردن همهٔ فیلترها</Button>
+          </section>
+        )}
         {manager && checked.length > 0 && (
           <div className="ticket-bulk-bar">
             <span>

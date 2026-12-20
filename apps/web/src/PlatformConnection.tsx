@@ -143,6 +143,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
   const local=view?.local??[];
   const groups=[...local,...(remote??[])];
   const current=view?.pairId && (!selected || selected===view.pairId);
+  const mapping = current ? view?.pairs.find(pair => pair.id === view.pairId) : undefined;
   const change=()=>{
     setRemoteReady(false);
     setLoading(true);
@@ -150,7 +151,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
   };
 
   return <Card className="platform-connection-card">
-    <section aria-labelledby={titleId} dir="rtl">
+    <section id="monitoring-connection" aria-labelledby={titleId} dir="rtl">
       <header className="platform-connection-heading">
         <div className="platform-connection-title">
           <span className="platform-connection-icon"><Cable size={21} aria-hidden="true"/></span>
@@ -160,6 +161,15 @@ function ConnectionCard({actor}:{actor:Actor}) {
           <RefreshCw size={16} aria-hidden="true"/> بررسی وضعیت
         </Button>
       </header>
+      <p>سازمان <bdi>{actor.membership.organization_name || 'جاری'}</bdi>
+        {!loading && mapping && <> · محل <bdi>{mapping.site}</bdi> · سرویس <bdi>{mapping.service}</bdi></>}
+      </p>
+      <details>
+        <summary>راهنمای اتصال به J-Assist</summary>
+        <p>مدیر سامانه با مدیر پایش، مشتری را به سازمان و محل و سرویس را در پیکربندی اتصال هر دو سامانه مرتبط می‌کند. این صفحه فقط برای بررسی است.</p>
+        <p>اگر نگاشت وجود ندارد یا تأیید نشد، نام سازمان، محل و سرویس را برای مدیر سامانه بفرستید. پس از اصلاح، «بررسی وضعیت» را بزنید.</p>
+        <p>اتصال دوطرفه تبادل پیام را تأیید می‌کند. برای سلامت سرویس، آخرین اندازه‌گیری معتبر را در تیکت یا هشدارهای همان مشتری ببینید.</p>
+      </details>
       {!!view?.enabled && view.pairs.length>1&&<div className="platform-connection-selector">
         <label htmlFor={selectId}>محل و سرویس</label>
         <select id={selectId} value={selected||view.pairId} onChange={event=>choose(event.target.value)}>
