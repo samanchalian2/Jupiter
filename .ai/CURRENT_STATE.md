@@ -1,5 +1,9 @@
 # Current State
 
+## 2026-12-20 — Gate B phase B2
+
+Isolated Jupiter candidate based on 5a629a99db5996c2c112348c29b179629b27ed76. Scoped queue, receipt, operation feedback, transition serialization, help and evidence freshness. Gate A and B1 stay pinned.
+
 ## 2026-12-17 — Gate A ticket feedback
 
 Ticket monitoring shows the last observed recovery even after its data expires and offers a refresh on the current ticket. The shortcut names its Details tab destination. Technical review displays the latest request first, with older requests in history and explicit guidance when measurements are missing or expired. The reply form follows the conversation in normal page flow. Gate A evidence is recorded in Jupiter-Platform.

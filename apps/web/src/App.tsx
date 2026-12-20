@@ -30,13 +30,15 @@ const OperationsWorkspace=lazy(()=>import('./OperationsWorkspace').then(module=>
 type Membership = { organization_id: string; organization_name?: string; organization_slug?: string; organization_status?: 'setup'|'active'|'suspended'; workspace_type?: 'ORGANIZATION'|'PERSONAL'; role_codes: string[] };
 export type Session = { accessToken: string; user: { id?: string; displayName: string; email: string | null; platformAdmin?: boolean; memberships: Membership[] } };
 type TicketTag = { id: string; name: string; color: string };
-export type Ticket = { id: string; ticket_number: number; title: string; description?: string; status: string; assist_status?:string|null; monitoring_origin?:boolean; monitoring?: {status:'up'|'down'|'degraded'; observed_at:string; fresh_until:string}|null; priority: string; created_at: string; updated_at?: string; last_activity_at?: string; assigned_to_user_id?: string; assignee_display_name?: string; requester_display_name?: string; department_name?: string; category_name?: string; location_name?: string; resolution_due_at?: string; warning_at?: string; breached_at?: string; custom_fields?: {key:string;label:string;value:unknown}[]; tags?: TicketTag[] };
+export type Ticket = { id: string; ticket_number: number; requester_user_id?: string; title: string; description?: string; status: string; assist_status?:string|null; monitoring_origin?:boolean; monitoring?: {status:'up'|'down'|'degraded'; observed_at:string; fresh_until:string}|null; priority: string; created_at: string; updated_at?: string; last_activity_at?: string; assigned_to_user_id?: string; assignee_display_name?: string; requester_display_name?: string; department_name?: string; category_name?: string; location_name?: string; resolution_due_at?: string; warning_at?: string; breached_at?: string; custom_fields?: {key:string;label:string;value:unknown}[]; tags?: TicketTag[] };
 type Message = { id: string; author_display_name: string; body: string; created_at: string };
 export type Actor = { session: Session; organizationId: string; membership: Membership };
 const api = import.meta.env.VITE_API_URL ?? '/api/v1';
 const savedSession = () => { try { const value:unknown=JSON.parse(sessionStorage.getItem('jupiter.session') ?? 'null'); return isSessionResponse(value)?value:null; } catch { return null; } };
 
 let sessionEpoch = 0;
+// A silent refresh rotates the bearer without ending the active workspace.
+export const ticketSessionEpoch=()=>sessionEpoch;
 let pendingRefresh: {epoch:number;promise:Promise<Session|null>} | null = null;
 
 async function renewSession(): Promise<Session|null> {
@@ -72,7 +74,9 @@ export async function request(path:string,session:Session,organizationId:string,
   }
   if(!response.ok) {
     const payload=await response.json().catch(()=>({message:'خطا در ارتباط با سرور'}));
-    throw new Error(response.status===401?'نشست شما پایان یافته است؛ دوباره وارد شوید.':payload.message??'خطا در ارتباط با سرور');
+    throw Object.assign(new Error(response.status===401?'نشست شما پایان یافته است؛ دوباره وارد شوید.':payload.message??'خطا در ارتباط با سرور'), {
+      status: response.status, retryAfter: response.headers.get('Retry-After'),
+    });
   }
   const result=response.status===204?undefined:format==='text'&&!response.headers.get('content-type')?.includes('application/json')?await response.text():await response.json();
   assertCurrent();
@@ -129,7 +133,7 @@ function PlatformAppearanceBootstrap() {
   return null;
 }
 
-function ProductHelpStandalone({ actor }: { actor:Actor }) { return <main className="app-main help-standalone" dir="rtl"><header className="app-header"><div className="page-context"><p className="eyebrow">JUPITER / راهنمای محصول</p><p className="shell-title">مرکز خدمات پشتیبانی</p></div><Link className="ui-button secondary" to="/">بازگشت به سامانه</Link></header><RouteScreen><HelpCenter actor={actor}/></RouteScreen></main>; }
+function ProductHelpStandalone({ actor }: { actor:Actor }) { return <main className="app-main help-standalone" dir="rtl"><header className="app-header"><div className="page-context"><p className="eyebrow">JUPITER / راهنمای محصول</p><p className="shell-title">مرکز خدمات پشتیبانی</p></div><a className="ui-button secondary" href={window.location.pathname.replace(/\/help$/, '/')}>بازگشت به سامانه</a></header><RouteScreen><HelpCenter actor={actor}/></RouteScreen></main>; }
 
 function OrganizationChooser({memberships}:{memberships:Membership[]}) { return <main className="login-page" dir="rtl"><section className="login-card"><div><p className="eyebrow">فضاهای کاری</p><h1>یک فضای کاری را انتخاب کنید</h1><p>فضای شخصی و عضویت‌های سازمانی شما از یکدیگر جدا هستند.</p></div>{memberships.map((membership)=><a className="ui-button secondary" key={membership.organization_id} href={membership.workspace_type==='PERSONAL'?'/personal':`/o/${membership.organization_slug}`}>{membership.workspace_type==='PERSONAL'?'فضای شخصی من':membership.organization_name ?? 'سازمان'}</a>)}<a className="ui-button secondary" href={organizationApplicationsPath}>درخواست ثبت سازمان</a></section></main>; }
 
@@ -294,7 +298,7 @@ function ProductShell({ actor, onOrganization, onLogout, standalonePlatform = fa
   const roleTitle = useMemo(() => actor.membership.role_codes.map((role) => ({ REQUESTER: 'درخواست‌کننده', EXPERT: 'کارشناس', SUPERVISOR: 'سرپرست', ORG_ADMIN: 'مدیر سازمان', ORG_OWNER: 'مالک سازمان' }[role] ?? role)).join('، ') || (standalonePlatform ? 'مدیر پلتفرم' : ''), [actor.membership,standalonePlatform]);
   const workspaceBase=isPersonal?'/personal':hasWorkspace?`/o/${actor.membership.organization_slug ?? ''}`:'/platform';
   const shellPath=(path:string)=>standalonePlatform?(path==='/'?workspaceBase:`${workspaceBase}${path}`):path;
-  const nav = [{ to: shellPath('/'), label: 'داشبورد', icon:LayoutDashboard, visible:hasWorkspace }, { to: shellPath('/tickets'), label: 'تیکت‌ها', icon:ClipboardList, visible:hasWorkspace }, { to: shellPath('/services'), label: 'بسته‌ها و خدمات', icon:PackageOpen, visible:hasWorkspace&&isPersonal }, { to: shellPath('/knowledge'), label: 'دانش‌نامه', icon:BookOpen, visible:hasWorkspace&&!isPersonal }, { to: shellPath('/help'), label: 'راهنمای محصول', icon:BookOpen, help:true, visible:hasWorkspace }, { to: shellPath('/reports'), label: 'گزارش‌ها', icon:FileBarChart, visible:hasWorkspace&&!isPersonal&&reportViewer }, { to: shellPath('/admin'), label: 'مدیریت سازمان', icon:Settings, visible:hasWorkspace&&!isPersonal&&isAdmin }, { to: '/platform', label: 'مدیریت پلتفرم', icon:ShieldCheck, visible: actor.session.user.platformAdmin }];
+  const nav = [{ to: shellPath('/'), label: 'داشبورد', icon:LayoutDashboard, visible:hasWorkspace }, { to: shellPath('/tickets'), label: 'تیکت‌ها', icon:ClipboardList, visible:hasWorkspace }, { to: shellPath('/services'), label: 'بسته‌ها و خدمات', icon:PackageOpen, visible:hasWorkspace&&isPersonal }, { to: shellPath('/knowledge'), label: 'دانش‌نامه', icon:BookOpen, visible:hasWorkspace&&!isPersonal }, { to: `${workspaceBase}/help`, label: 'راهنمای محصول', icon:BookOpen, help:true, visible:hasWorkspace }, { to: shellPath('/reports'), label: 'گزارش‌ها', icon:FileBarChart, visible:hasWorkspace&&!isPersonal&&reportViewer }, { to: shellPath('/admin'), label: 'مدیریت سازمان', icon:Settings, visible:hasWorkspace&&!isPersonal&&isAdmin }, { to: '/platform', label: 'مدیریت پلتفرم', icon:ShieldCheck, visible: actor.session.user.platformAdmin }];
   const [mobileOpen,setMobileOpen]=useState(false); const [collapsed,setCollapsed]=useState(false); const drawerRef = useRef<HTMLDialogElement>(null); const visibleNav=nav.filter(item=>item.visible!==false);
   const organizationCount = actor.session.user.memberships.length;
   const organizationName = isPersonal ? 'فضای شخصی من' : actor.membership.organization_name ?? 'سازمان';

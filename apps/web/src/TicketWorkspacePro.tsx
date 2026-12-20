@@ -2,8 +2,11 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Actor, Ticket } from "./App";
-import { request } from "./App";
-import { createLatestResultGuard, ticketFilterStorageKey } from "./workspaceState";
+import { request, ticketSessionEpoch } from "./App";
+import { statusAllowed } from "./ticketPolicy";
+import { useTicketRead } from "./ticketRead";
+import type { TicketTag } from "./ticketIntake";
+import { ticketFilterStorageKey } from "./workspaceState";
 import { TicketComposer } from "./TicketComposer";
 import { TicketDetailPro } from "./TicketDetailPro";
 import { Button, ConfirmDialog, EmptyState, PageHeader } from "./ui";
@@ -22,7 +25,7 @@ type Filters = {
   query: string;
   sort: string;
 };
-type Tag = { id: string; name: string; kind: string };
+type Tag = TicketTag & { id: string; status?: string };
 const statusLabels: Record<string, string> = {
   OPEN: "باز",
   IN_PROGRESS: "در حال رسیدگی",
@@ -38,7 +41,7 @@ const priorityLabels: Record<string, string> = {
 };
 
 export function TicketWorkspacePro({actor,staff}:{actor:Actor;staff:boolean}) {
-  return <ScopedTicketWorkspace key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId,staff])} actor={actor} staff={staff}/>;
+  return <ScopedTicketWorkspace key={JSON.stringify([actor.session.user.id,ticketSessionEpoch(),actor.organizationId,actor.membership.role_codes,staff])} actor={actor} staff={staff}/>;
 }
 
 function ScopedTicketWorkspace({
@@ -57,12 +60,10 @@ function ScopedTicketWorkspace({
   const currentTicketRoute=useRef(ticketId);
   currentTicketRoute.current=ticketId;
   const storageKey = ticketFilterStorageKey(actor.session.user.id, actor.organizationId, actor.membership.workspace_type, staff);
-  const queueGuard=useRef(createLatestResultGuard());
-  const ticketGuard=useRef(createLatestResultGuard());
   const liveWorkspace=useRef(true);
   useEffect(()=>{
     liveWorkspace.current=true;
-    return ()=>{liveWorkspace.current=false;queueGuard.current.invalidate();ticketGuard.current.invalidate();};
+    return ()=>{liveWorkspace.current=false;};
   },[]);
   const savedFilters = () => {
     try {
@@ -77,19 +78,11 @@ function ScopedTicketWorkspace({
     () =>
       savedFilters() ?? { status: "", priority: "", tag: "", query: "", sort: "recent" },
   );
-  const [queue, setQueue] = useState<Queue>({
-    items: [],
-    total: 0,
-    page: 1,
-    pageSize: 20,
-  });
+  const [search, setSearch] = useState(filters.query);
   const [page, setPage] = useState(1);
-  const [views, setViews] = useState<View[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
   const [checked, setChecked] = useState<string[]>([]);
-  const [selected, setSelected] = useState<Ticket | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [detailResult,setDetailResult]=useState<{id:string;error?:string}|null>(null);
+  const [receipt, setReceipt] = useState<{id:string; number?:string; message:string; uploading?:boolean}>();
+  const bulkPending = useRef(false);
   const [error, setError] = useState("");
   const [composerOpen, setComposerOpen] = useState(!staff || new URLSearchParams(location.search).get("compose")==="1");
   useEffect(()=>{if(new URLSearchParams(location.search).get("compose")==="1")setComposerOpen(true);},[location.search]);
@@ -99,76 +92,31 @@ function ScopedTicketWorkspace({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersCloseRef = useRef<HTMLButtonElement>(null);
 
-  const loadQueue = () => {
-    const current=queueGuard.current.begin();
-    setLoading(true);
+  const query = new URLSearchParams({ page:String(page), pageSize:"20", sort:filters.sort });
+  if (filters.status) query.set("status", filters.status);
+  if (filters.priority) query.set("priority", filters.priority);
+  if (filters.tag) query.set("tag", filters.tag);
+  if (filters.query.trim()) query.set("q", filters.query.trim());
+  const list = useTicketRead<Queue>(actor, "/tickets/queue?" + query, "صف تیکت‌ها");
+  const savedViews = useTicketRead<View[]>(actor, staff ? "/tickets/views" : "", "نماها");
+  const vocabulary = useTicketRead<Tag[]>(actor, "/tickets/tags", "برچسب‌ها");
+  const detail = useTicketRead<Ticket>(actor, ticketId ? "/tickets/" + ticketId : "", "جزئیات تیکت");
+  const queue = list.data;
+  const loading = list.loading;
+  const views = savedViews.data ?? [];
+  const tags = vocabulary.data ?? [];
+  const selected = detail.data;
+  const activeReceipt = receipt && receipt.id === ticketId ? receipt : undefined;
+  useEffect(() => {
+    if (!queue) return;
+    setChecked(current => current.filter(id => queue.items.some(ticket => ticket.id === id)));
+    if (storageKey) sessionStorage.setItem(storageKey, JSON.stringify(filters));
+  }, [queue, storageKey]);
+  useEffect(() => {
+    setNotice("");
     setError("");
-    const query = new URLSearchParams({
-      page: String(page),
-      pageSize: "20",
-      sort: filters.sort,
-    });
-    if (filters.status) query.set("status", filters.status);
-    if (filters.priority) query.set("priority", filters.priority);
-    if (filters.tag) query.set("tag", filters.tag);
-    if (filters.query.trim()) query.set("q", filters.query.trim());
-    Promise.all([
-      request(`/tickets/queue?${query}`, actor.session, actor.organizationId),
-      staff
-        ? request("/tickets/views", actor.session, actor.organizationId)
-        : Promise.resolve([]),
-      request("/tickets/tags", actor.session, actor.organizationId),
-    ])
-      .then(([next, nextViews, nextTags]) => {
-        if(!current())return;
-        const data = next as Queue;
-        setQueue(data);
-        setViews(nextViews as View[]);
-        setTags(nextTags as Tag[]);
-        setChecked((current) =>
-          current.filter((id) => data.items.some((ticket) => ticket.id === id)),
-        );
-        if(storageKey)sessionStorage.setItem(storageKey, JSON.stringify(filters));
-      })
-      .catch((cause) => current() &&
-        setError(
-          cause instanceof Error ? cause.message : "دریافت تیکت‌ها ناموفق بود.",
-        ),
-      )
-      .finally(() => {if(current())setLoading(false);});
-  };
-  const loadTicket = () => {
-    const current=ticketGuard.current.begin();
-    if (!ticketId) {
-      setSelected(null);
-      return;
-    }
-    request(`/tickets/${ticketId}`, actor.session, actor.organizationId)
-      .then((value) => {
-        if(!current()||currentTicketRoute.current!==ticketId)return;
-        setSelected(value as Ticket);
-        setDetailResult({id:ticketId});
-      })
-      .catch((cause) => {
-        if(!current()||currentTicketRoute.current!==ticketId)return;
-        setDetailResult({id:ticketId,error:cause instanceof Error ? cause.message : "تیکت پیدا نشد."});
-        setSelected(null);
-      });
-  };
-  useEffect(() => {
-    loadQueue();
-  }, [
-    actor.organizationId,
-    page,
-    filters.status,
-    filters.priority,
-    filters.tag,
-    filters.sort,
-  ]);
-  useEffect(() => {
-    loadTicket();
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [ticketId, actor.organizationId]);
+  }, [ticketId]);
   useEffect(() => {
     if (!filtersOpen) return;
     filtersCloseRef.current?.focus();
@@ -182,23 +130,27 @@ function ScopedTicketWorkspace({
   const applySearch = (event?: FormEvent) => {
     event?.preventDefault();
     setPage(1);
-    loadQueue();
+    if (search === filters.query && page === 1) list.load();
+    else setFilters({ ...filters, query: search });
   };
   const openTicket = (ticket: Ticket) => {
-    setSelected(ticket);
     navigate(`/tickets/${ticket.id}?tab=conversation`);
   };
   const back = () => {
     navigate("/tickets");
-    setSelected(null);
   };
-  const onCreated = (id: string, message?: string, failedFile?:File) => {
+  const onCreated = (id: string, message: string, number?:string, uploading?:Promise<File|undefined>) => {
     if(!liveWorkspace.current)return;
-    setNotice(message ?? "درخواست ثبت شد.");
-    setFailedAttachment(failedFile?{ticketId:id,file:failedFile}:null);
+    setReceipt({id, number, message, uploading:!!uploading});
+    setFailedAttachment(null);
     setComposerOpen(false);
-    loadQueue();
-    navigate(`/tickets/${id}?tab=conversation`);
+    list.load();
+    if(!currentTicketRoute.current)navigate(`/tickets/${id}?tab=conversation`);
+    void uploading?.then(failedFile=>{
+      if(!liveWorkspace.current)return;
+      if(failedFile)setFailedAttachment({ticketId:id,file:failedFile});
+      setReceipt(current=>current?.id===id?{...current,uploading:false}:current);
+    });
   };
   const statusTabs = [
     { value: "", label: "همه" },
@@ -219,7 +171,7 @@ function ScopedTicketWorkspace({
         body: JSON.stringify({ name, filters, isShared: false }),
       });
       setNotice("نمای صف ذخیره شد.");
-      loadQueue();
+      savedViews.load();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "ذخیره نما ناموفق بود.",
@@ -230,6 +182,7 @@ function ScopedTicketWorkspace({
     const view = views.find((item) => item.id === id);
     if (!view) return;
     setPage(1);
+    setSearch(view.filters.query ?? "");
     setFilters({
       status: view.filters.status ?? "",
       priority: view.filters.priority ?? "",
@@ -238,64 +191,64 @@ function ScopedTicketWorkspace({
       sort: view.filters.sort ?? "recent",
     });
   };
+  const canBulk = (to:string) => !!queue && !loading && !list.failure && checked.length > 0 &&
+    checked.every(id => {
+      const row = queue.items.find(item => item.id === id);
+      return row?.requester_user_id && statusAllowed(row.status, to, row.requester_user_id === actor.session.user.id, staff);
+    });
   const bulk = async () => {
-    if (!pendingBulk) return;
+    if (!canBulk(pendingBulk) || bulkPending.current) return;
+    bulkPending.current = true;
+    setNotice(""); setError("");
     try {
-      await request(
-        "/tickets/bulk/status",
-        actor.session,
-        actor.organizationId,
-        {
-          method: "POST",
-          body: JSON.stringify({ ticketIds: checked, status: pendingBulk }),
-        },
-      );
+      const outcomes = await request("/tickets/bulk/status",actor.session,actor.organizationId,{
+        method:"POST",body:JSON.stringify({ticketIds:checked,status:pendingBulk}),
+      }) as {id:string;ok:boolean}[];
+      if (checked.every(id=>outcomes.some(item=>item.id===id && item.ok))) {
+        setNotice("وضعیت تیکت‌های انتخابی تغییر کرد.");
+      } else setError("تغییر وضعیت همهٔ تیکت‌ها تأیید نشد. صف را بررسی کنید.");
       setChecked([]);
-      setNotice("وضعیت تیکت‌های انتخابی تغییر کرد.");
-      setPendingBulk("");
-      loadQueue();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "عملیات گروهی ناموفق بود.",
-      );
-    }
+      list.load();
+    } catch {
+      setError("نتیجهٔ تغییر گروهی مشخص نیست. وضعیت تیکت‌ها را بررسی کنید.");
+    } finally { bulkPending.current=false;setPendingBulk(""); }
   };
 
   if (ticketId)
     return (
       <section className="ticket-route-page">
-        {selected?.id!==ticketId && detailResult?.id!==ticketId ? (
-          <div className="ticket-detail-loading" aria-busy="true">
-            در حال دریافت جزئیات تیکت…
-          </div>
-        ) : selected?.id===ticketId ? (
+        {activeReceipt && (
+          <p role="status" className="ticket-notice">
+            {activeReceipt.message} {activeReceipt.number && <bdi>#{activeReceipt.number}</bdi>}
+            {" "}شناسهٔ تیکت <bdi dir="ltr" style={{overflowWrap:"anywhere"}}>{activeReceipt.id}</bdi>
+            {activeReceipt.uploading && " ارسال پیوست ادامه دارد."}
+            {failedAttachment?.ticketId===ticketId && " پیوست درخواست بارگذاری نشد."}
+            {detail.failure && " نیازی به ثبت دوباره نیست."}
+          </p>
+        )}
+        {detail.feedback}
+        {selected?.id === ticketId ? (
           <TicketDetailPro
             key={ticketId}
             actor={actor}
             ticket={selected}
             staff={staff}
             manager={manager}
+            stale={!!detail.failure || detail.loading}
+            tags={tags}
+            tagFeedback={vocabulary.feedback}
+            reloadTags={vocabulary.load}
             onBack={back}
             onRefresh={() => {
               if(!liveWorkspace.current||currentTicketRoute.current!==ticketId)return;
-              loadTicket();
-              loadQueue();
+              detail.load();
+              list.load();
             }}
-            initialNotice={notice}
+            uploading={!!activeReceipt?.uploading}
             initialFailedFile={failedAttachment?.ticketId===ticketId?failedAttachment.file:undefined}
             onClearInitialFailedFile={()=>setFailedAttachment(value=>value?.ticketId===ticketId?null:value)}
           />
-        ) : (
-          <EmptyState
-            title="تیکت در دسترس نیست"
-            body={detailResult?.error || "این تیکت وجود ندارد یا اجازه مشاهده آن را ندارید."}
-            action={
-              <Button type="button" onClick={back}>
-                بازگشت به تیکت‌ها
-              </Button>
-            }
-          />
-        )}
+        ) : detail.failure && <Button onClick={back}>بازگشت به تیکت‌ها</Button>}
       </section>
     );
 
@@ -323,12 +276,18 @@ function ScopedTicketWorkspace({
           ) : undefined
         }
       />
+      {receipt && <p className="ticket-notice" role="status">{receipt.message}{' '}
+        <Button type="button" variant="secondary" onClick={()=>navigate('/tickets/'+receipt.id)}>
+          مشاهدهٔ تیکت <bdi>{receipt.number?'#'+receipt.number:receipt.id}</bdi>
+        </Button>
+      </p>}
       {notice && (
         <p className="ticket-notice" role="status">
           {notice}
         </p>
       )}
-      {composerOpen && <TicketComposer actor={actor} onCreated={onCreated} onCancelled={()=>{setComposerOpen(false);setNotice('پیش‌نویس درخواست حذف شد؛ هیچ تیکتی ثبت نشد.');}} />}
+      {error && <p className="error" role="alert">{error}</p>}
+      {composerOpen && <TicketComposer tagVocabulary={tags} actor={actor} onCreated={onCreated} onCancelled={()=>{setComposerOpen(false);setNotice('پیش‌نویس درخواست حذف شد.');}} />}
       <section className="ticket-history-section">
         <div className="ticket-history-heading">
           <div>
@@ -339,8 +298,11 @@ function ScopedTicketWorkspace({
               {staff ? "کارهای نیازمند رسیدگی" : "پیگیری وضعیت درخواست‌ها"}
             </h2>
           </div>
-          <span>{queue.total.toLocaleString("fa-IR")} تیکت</span>
+          {queue && <span>{queue.total.toLocaleString("fa-IR")} تیکت</span>}
         </div>
+        {list.feedback}
+        {savedViews.feedback}
+        {vocabulary.feedback}
         <div
           className="ticket-status-tabs"
           role="group"
@@ -362,9 +324,9 @@ function ScopedTicketWorkspace({
             <Search size={17} />
             <span className="sr-only">جست‌وجوی تیکت</span>
             <input dir="auto"
-              value={filters.query}
+              value={search}
               onChange={(event) =>
-                setFilters({ ...filters, query: event.target.value })
+                setSearch(event.target.value)
               }
               placeholder="جست‌وجو با شماره یا عنوان"
             />
@@ -486,12 +448,14 @@ function ScopedTicketWorkspace({
             <span>
               {checked.length.toLocaleString("fa-IR")} تیکت انتخاب شده
             </span>
-            <Button type="button" onClick={() => setPendingBulk("IN_PROGRESS")}>
+            {(!canBulk("IN_PROGRESS") || !canBulk("RESOLVED")) && <span>وضعیت فعلی یا ثبت‌کننده بودن شما بعضی فرمان‌های گروهی را محدود می‌کند.</span>}
+            <Button type="button" disabled={!canBulk("IN_PROGRESS")} onClick={() => setPendingBulk("IN_PROGRESS")}>
               شروع رسیدگی
             </Button>
             <Button
               type="button"
               variant="secondary"
+              disabled={!canBulk("RESOLVED")}
               onClick={() => setPendingBulk("RESOLVED")}
             >
               حل‌شده
@@ -507,7 +471,7 @@ function ScopedTicketWorkspace({
             </>
           )}
           {!loading &&
-            queue.items.map((ticket) => (
+            queue?.items.map((ticket) => (
               <article className="history-ticket-row" key={ticket.id}>
                 {manager && (
                   <input
@@ -555,7 +519,7 @@ function ScopedTicketWorkspace({
                 </button>
               </article>
             ))}
-          {!loading && !queue.items.length && (
+          {!loading && queue && !list.failure && !queue.items.length && (
             <EmptyState
               title="تیکتی پیدا نشد"
               body="فیلترها را تغییر دهید یا یک درخواست جدید ثبت کنید."
@@ -575,7 +539,7 @@ function ScopedTicketWorkspace({
             />
           )}
         </div>
-        {queue.total > queue.pageSize && (
+        {queue && queue.total > queue.pageSize && (
           <div className="ticket-pagination">
             <Button
               type="button"

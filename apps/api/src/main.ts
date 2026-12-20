@@ -17,7 +17,7 @@ async function bootstrap() {
   app.enableCors((request,callback)=>{
     const path=request.url??'';
     if(path.startsWith('/api/v1/observability/')&&!path.startsWith('/api/v1/observability/jupiter/'))callback(null,{origin:false,preflightContinue:true});
-    else callback(null,{origin:webOrigins,methods:['GET','HEAD','POST','PUT','OPTIONS'],allowedHeaders:['content-type','authorization','x-organization-id','x-request-id','traceparent','idempotency-key'],credentials:true});
+    else callback(null,{origin:webOrigins,methods:['GET','HEAD','POST','PUT','OPTIONS'],allowedHeaders:['content-type','authorization','x-organization-id','x-request-id','traceparent','idempotency-key'],exposedHeaders:['Retry-After'],credentials:true});
   });
   const limiter = new FixedWindowRateLimiter(Number(process.env.RATE_LIMIT_PER_MINUTE ?? 120));
   const loginLimiter = new FixedWindowRateLimiter(Number(process.env.AUTH_RATE_LIMIT_PER_MINUTE ?? 10));
