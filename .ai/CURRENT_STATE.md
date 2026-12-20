@@ -1,5 +1,9 @@
 # Current State
 
+## Gate B3 · 2026-12-21
+
+J10 and X01 cover applied ticket filters, clearing by keyboard and the current organization’s connection guide. Keep the B2 branch and PR #2 intact. See Jupiter-Platform run GATE-B3-20261221-01 for measured results. Contract 1.0.0 stays pinned.
+
 ## 2026-12-20 — Gate B phase B2
 
 Isolated Jupiter candidate based on 5a629a99db5996c2c112348c29b179629b27ed76. Scoped queue, receipt, operation feedback, transition serialization, help and evidence freshness. Gate A and B1 stay pinned.

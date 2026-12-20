@@ -1,5 +1,9 @@
 # Next Task
 
+## Gate B3 · 2026-12-21
+
+Finish B3 evidence review, then stop for owner authorization. No automatic transition to B4, INT-05, GOAL-059 or Production. See Jupiter-Platform run GATE-B3-20261221-01 for measured results. Contract 1.0.0 stays pinned.
+
 ## 2026-12-20 — Gate B phase B2
 
 Validate the B2 candidate against the shared Jupiter-Platform evidence and same-SHA CI. Stop at B2. B3, B4, INT-05, GOAL-059 and deployment require separate authorization.
