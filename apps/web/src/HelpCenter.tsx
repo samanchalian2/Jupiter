@@ -75,7 +75,11 @@ function ScopedHelpCenter({actor}:{actor:Actor}){
           {visible.map(item=><button type="button" key={item.slug} className={slug===item.slug?'help-result selected':'help-result'} aria-pressed={slug===item.slug} onClick={()=>open(item)}>
             <span>{item.category}</span><strong>{item.title}</strong><span>{item.summary}</span>{item.tags.length>0&&<small>{item.tags.join('، ')}</small>}
           </button>)}
-          {!visible.length&&<p className="hint" role="status">راهنمای متناسبی یافت نشد.</p>}
+          {!visible.length&&<>
+            <p className="hint" role="status">{feature||query||activeCategory?'راهنمای متناسبی یافت نشد.':'هنوز راهنمایی برای دسترسی شما منتشر نشده است.'}</p>
+            {feature||query||activeCategory?<Button type="button" onClick={()=>{setCategory('');setParams({});}}>نمایش همهٔ راهنماها</Button>:
+              <a href={window.location.pathname.replace(/\/help$/, '/tickets')}>رفتن به تیکت‌ها و درخواست راهنمایی</a>}
+          </>}
         </div>}
       </section>
       <section className="card help-reader" aria-label="متن راهنما">

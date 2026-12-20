@@ -85,7 +85,8 @@ export class TicketService {
 
   async changeStatus(actor: Actor, ticketId: string, to: TicketStatus, reason?: string) {
     return this.database.withOrganization(actor.organizationId, async (client) => {
-      const ticket = await this.ticket(client, ticketId);
+      // Serialize authorization and transition checks with the status write.
+      const ticket = await this.ticket(client, ticketId, true);
       const isOwner = ticket.requester_user_id === actor.userId;
       if (ticket.status === 'DRAFT' && !isOwner) throw new ForbiddenException();
       if (ticket.status !== 'DRAFT' && !isOwner && !actor.roles.some((role) => workerRoles.has(role))) throw new ForbiddenException();
@@ -266,8 +267,8 @@ export class TicketService {
     return outcomes;
   }
 
-  private async ticket(client: PoolClient, id: string) {
-    const result = await client.query<{id:string;status:TicketStatus;requester_user_id:string}>('SELECT id,status,requester_user_id FROM tickets WHERE id=$1', [id]);
+  private async ticket(client: PoolClient, id: string, lock = false) {
+    const result = await client.query<{id:string;status:TicketStatus;requester_user_id:string}>('SELECT id,status,requester_user_id FROM tickets WHERE id=$1' + (lock ? ' FOR UPDATE' : ''), [id]);
     if (!result.rows[0]) throw new NotFoundException('Ticket not found');
     return result.rows[0];
   }

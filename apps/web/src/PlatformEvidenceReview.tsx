@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { request, type Actor } from './App';
 import { Button, Card } from './ui';
+import { reviewState, retryAt, type RequestFailure } from './ticketPolicy';
 
 type Evidence = { ref:string; viewpoint:string; observed_at:string; fresh_until:string; status:'up'|'down'|'degraded' };
 type Options = { pairId:string; site:string; service:string };
@@ -12,15 +13,23 @@ type Overview = { options:Options[]; reviews:Review[] };
 const states:Record<string,string> = {
   queued:'در انتظار ارسال', accepted:'در انتظار بررسی', investigating:'در حال بررسی',
   completed:'بررسی تکمیل شد', insufficient:'اطلاعات کافی نیست', failed:'ارسال یا بررسی ناموفق بود',
-  expired:'مهلت بررسی تمام شد', revoked:'مجوز بررسی پایان یافت',
+  stale:'اعتبار شاهد پایان یافته است', expired:'مهلت بررسی تمام شد', revoked:'مجوز بررسی پایان یافت',
 };
 const readings = {up:'در دسترس بود',down:'در دسترس نبود',degraded:'دچار افت عملکرد بود'};
 const date=(value:string)=>new Date(value).toLocaleString('fa-IR');
 
 function ReviewResult({ review, busy, onRevoke }: { review: Review; busy: boolean; onRevoke: (id: string) => void }) {
-  const evidence = review.evidence.filter(sample => Date.parse(sample.fresh_until) > Date.now());
-  const status = review.status === 'completed' && !evidence.length ? 'insufficient' : review.status;
-  const newRequestNeeded = status === 'insufficient' || status === 'expired';
+  const [,redraw]=useState(0);
+  const now=Date.now();
+  const evidence = review.status==='completed' ? review.evidence.filter(sample => Date.parse(sample.fresh_until)>now) : [];
+  const expiry=Math.min(...evidence.map(sample=>Date.parse(sample.fresh_until)));
+  useEffect(()=>{
+    if(!Number.isFinite(expiry))return;
+    const timer=setTimeout(()=>redraw(n=>n+1),Math.min(2147483647,Math.max(0,expiry-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[expiry]);
+  const status=reviewState(review.status,!!evidence.length,!!review.lastObservedAt||!!review.evidence.length);
+  const newRequestNeeded = ['insufficient','stale','expired'].includes(status);
   return (
     <article className="platform-review-result">
       <h3>{states[status] ?? 'وضعیت نامشخص'}</h3>
@@ -29,9 +38,9 @@ function ReviewResult({ review, busy, onRevoke }: { review: Review; busy: boolea
       {evidence.length > 0 && (
         <p>در زمان اندازه‌گیری، سرویس {Array.from(new Set(evidence.map(sample => readings[sample.status]))).join('، ')}.</p>
       )}
-      {status === 'insufficient' && <p>{review.lastObservedAt
-        ? 'اعتبار اندازه‌گیری‌های این بررسی پایان یافته است.'
-        : 'هنگام بررسی، اندازه‌گیری تازه و کافی برای این سرویس در J-Assist وجود نداشت.'}</p>}
+      {status === 'insufficient' && <p>هنگام بررسی، اندازه‌گیری تازه و کافی برای این سرویس در J-Assist وجود نداشت.</p>}
+      {status === 'stale' && <p>اعتبار اندازه‌گیری‌های این بررسی پایان یافته است. وضعیت فعلی سرویس مشخص نیست.</p>}
+      {status === 'expired' && <p>تا پایان مهلت درخواست، نتیجهٔ بررسی دریافت نشد.</p>}
       {newRequestNeeded && <p>پس از ثبت اندازه‌گیری تازه در J-Assist، از همین تیکت دوباره درخواست بررسی کنید.</p>}
       {review.lastObservedAt && <p>زمان آخرین اندازه‌گیری این بررسی <time dateTime={review.lastObservedAt}>{date(review.lastObservedAt)}</time></p>}
       {review.delivered && <p className="hint">J-Assist دریافت درخواست را تأیید کرد.</p>}
@@ -59,17 +68,22 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
   const [unavailable, setUnavailable] = useState(false);
   const visible = useRef(false);
   const path='/tickets/'+ticketId+'/platform-reviews';
+  const latest=useRef(0);
+  const resume=useRef(0);
   const refresh=async(signal?:AbortSignal)=>{
+    if(signal?.aborted || Date.now()<resume.current)return;
+    const generation=++latest.current;
     try {
       const current=await request(path,actor.session,actor.organizationId,{signal}) as Overview;
-      if(signal?.aborted) return;
+      if(signal?.aborted||generation!==latest.current) return;
       setData(current);
       setUnavailable(false);
       visible.current = current.options.length > 0 || current.reviews.length > 0;
       setPairId(previous=>current.options.some(option=>option.pairId===previous)
         ? previous : current.options.length===1 ? current.options[0].pairId : '');
-    } catch {
-      if(!signal?.aborted) {
+    } catch (error) {
+      if(!signal?.aborted&&generation===latest.current) {
+        resume.current=retryAt(error as RequestFailure);
         setData(null);
         setUnavailable(visible.current);
       }
@@ -79,7 +93,7 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
     const controller=new AbortController();
     void refresh(controller.signal);
     const timer=setInterval(()=>void refresh(controller.signal),4000);
-    return ()=>{controller.abort();clearInterval(timer);};
+    return ()=>{latest.current++;controller.abort();clearInterval(timer);};
   },[ticketId,actor.organizationId,actor.session]);
   if (!data) return unavailable ? <Card>
     <section aria-label="بررسی فنی سرویس">

@@ -1,5 +1,9 @@
 # Next Task
 
+## 2026-12-20 — Gate B phase B2
+
+Validate the B2 candidate against the shared Jupiter-Platform evidence and same-SHA CI. Stop at B2. B3, B4, INT-05, GOAL-059 and deployment require separate authorization.
+
 ## Deferred at owner's request — GOAL-059 staging
 
 Official staging remains blocked at target identity and canonical TLS.
