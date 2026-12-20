@@ -62,6 +62,14 @@ function ScopedHelpCenter({actor}:{actor:Actor}){
   const selected=detail.kind==='ready'&&detail.value.slug===slug?detail.value:null;
   return <section className="page help-center">
     <div className="page-intro"><div><p className="eyebrow">راهنمای محصول</p><h2>{feature?'راهنمای مرتبط':'راهنمای ژوپیتر'}</h2><p>راهنماهای منتشرشده و متناسب با دسترسی شما.</p></div></div>
+    {actor.membership.workspace_type !== 'PERSONAL' && actor.membership.organization_slug &&
+      actor.membership.role_codes.some(role=>['ORG_ADMIN','SUPERVISOR'].includes(role)) &&
+      <details className="card">
+        <summary>راهنمای اتصال به J-Assist</summary>
+        <p>برای <bdi>{actor.membership.organization_name}</bdi> وضعیت ارتباط و نگاشت محل و سرویس را در داشبورد ببینید. تنظیم نگاشت مشتری، محل و سرویس در پیکربندی دو سامانه با مدیر سامانه است.</p>
+        <p>اگر اتصال تأیید نشد، نام سازمان، محل و سرویس را به مدیر سامانه بدهید. سلامت سرویس را جداگانه با شاهد تازه در تیکت بررسی کنید.</p>
+        <a href={'/o/'+encodeURIComponent(actor.membership.organization_slug)+'/#monitoring-connection'}>بررسی اتصال همین سازمان</a>
+      </details>}
     <div className="help-center-layout">
       <section className="card help-discovery" aria-label="پیدا کردن راهنما">
         <form className="inline-actions" onSubmit={submit}><label>جست‌وجوی راهنما<input dir="auto" type="search" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="مثلاً سهمیه یا اتصال دایرکتوری"/></label><Button>جست‌وجو</Button></form>
