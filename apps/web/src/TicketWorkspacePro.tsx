@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Actor, Ticket } from "./App";
-import { request } from "./App";
+import { request, ticketSessionEpoch } from "./App";
 import { statusAllowed } from "./ticketPolicy";
 import { useTicketRead } from "./ticketRead";
 import type { TicketTag } from "./ticketIntake";
@@ -41,7 +41,7 @@ const priorityLabels: Record<string, string> = {
 };
 
 export function TicketWorkspacePro({actor,staff}:{actor:Actor;staff:boolean}) {
-  return <ScopedTicketWorkspace key={JSON.stringify([actor.session.user.id,actor.session.accessToken,actor.organizationId,staff])} actor={actor} staff={staff}/>;
+  return <ScopedTicketWorkspace key={JSON.stringify([actor.session.user.id,ticketSessionEpoch(),actor.organizationId,actor.membership.role_codes,staff])} actor={actor} staff={staff}/>;
 }
 
 function ScopedTicketWorkspace({
@@ -81,7 +81,7 @@ function ScopedTicketWorkspace({
   const [search, setSearch] = useState(filters.query);
   const [page, setPage] = useState(1);
   const [checked, setChecked] = useState<string[]>([]);
-  const [receipt, setReceipt] = useState<{id:string; number?:string; message:string}>();
+  const [receipt, setReceipt] = useState<{id:string; number?:string; message:string; uploading?:boolean}>();
   const bulkPending = useRef(false);
   const [error, setError] = useState("");
   const [composerOpen, setComposerOpen] = useState(!staff || new URLSearchParams(location.search).get("compose")==="1");
@@ -115,7 +115,6 @@ function ScopedTicketWorkspace({
   useEffect(() => {
     setNotice("");
     setError("");
-    setReceipt(current => current?.id === ticketId ? current : undefined);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [ticketId]);
   useEffect(() => {
@@ -140,13 +139,18 @@ function ScopedTicketWorkspace({
   const back = () => {
     navigate("/tickets");
   };
-  const onCreated = (id: string, message: string, number?:string, failedFile?:File) => {
-    if(!liveWorkspace.current || currentTicketRoute.current)return;
-    setReceipt({id, number, message});
-    setFailedAttachment(failedFile?{ticketId:id,file:failedFile}:null);
+  const onCreated = (id: string, message: string, number?:string, uploading?:Promise<File|undefined>) => {
+    if(!liveWorkspace.current)return;
+    setReceipt({id, number, message, uploading:!!uploading});
+    setFailedAttachment(null);
     setComposerOpen(false);
     list.load();
-    navigate(`/tickets/${id}?tab=conversation`);
+    if(!currentTicketRoute.current)navigate(`/tickets/${id}?tab=conversation`);
+    void uploading?.then(failedFile=>{
+      if(!liveWorkspace.current)return;
+      if(failedFile)setFailedAttachment({ticketId:id,file:failedFile});
+      setReceipt(current=>current?.id===id?{...current,uploading:false}:current);
+    });
   };
   const statusTabs = [
     { value: "", label: "همه" },
@@ -217,6 +221,8 @@ function ScopedTicketWorkspace({
           <p role="status" className="ticket-notice">
             {activeReceipt.message} {activeReceipt.number && <bdi>#{activeReceipt.number}</bdi>}
             {" "}شناسهٔ تیکت <bdi dir="ltr" style={{overflowWrap:"anywhere"}}>{activeReceipt.id}</bdi>
+            {activeReceipt.uploading && " ارسال پیوست ادامه دارد."}
+            {failedAttachment?.ticketId===ticketId && " پیوست درخواست بارگذاری نشد."}
             {detail.failure && " نیازی به ثبت دوباره نیست."}
           </p>
         )}
@@ -238,6 +244,7 @@ function ScopedTicketWorkspace({
               detail.load();
               list.load();
             }}
+            uploading={!!activeReceipt?.uploading}
             initialFailedFile={failedAttachment?.ticketId===ticketId?failedAttachment.file:undefined}
             onClearInitialFailedFile={()=>setFailedAttachment(value=>value?.ticketId===ticketId?null:value)}
           />
@@ -269,6 +276,11 @@ function ScopedTicketWorkspace({
           ) : undefined
         }
       />
+      {receipt && <p className="ticket-notice" role="status">{receipt.message}{' '}
+        <Button type="button" variant="secondary" onClick={()=>navigate('/tickets/'+receipt.id)}>
+          مشاهدهٔ تیکت <bdi>{receipt.number?'#'+receipt.number:receipt.id}</bdi>
+        </Button>
+      </p>}
       {notice && (
         <p className="ticket-notice" role="status">
           {notice}

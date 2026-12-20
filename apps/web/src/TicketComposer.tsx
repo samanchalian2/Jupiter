@@ -21,7 +21,7 @@ const phaseLabels:Record<Exclude<PipelinePhase,''>,string>={UPLOADING:'در حا
 function formatDuration(seconds:number) { const safe=Math.min(60,Math.max(0,Math.floor(seconds))); return `${String(Math.floor(safe/60)).padStart(2,'0')}:${String(safe%60).padStart(2,'0')}`; }
 function extension(contentType:string) { return contentType==='audio/wav'?'wav':contentType==='audio/ogg'?'ogg':contentType==='audio/mp4'?'mp4':'webm'; }
 
-export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: availableTags }: { actor:Actor; tagVocabulary:(TicketTag & {status?:string})[]; onCreated:(ticketId:string,notice:string,number?:string,failedFile?:File)=>void; onCancelled:()=>void }) {
+export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: availableTags }: { actor:Actor; tagVocabulary:(TicketTag & {status?:string})[]; onCreated:(ticketId:string,notice:string,number?:string,uploading?:Promise<File|undefined>)=>void; onCancelled:()=>void }) {
   const [catalogs,setCatalogs]=useState<{departments:Catalog[];categories:Catalog[];subcategories:Catalog[];locations:Catalog[];disciplines:Catalog[]}>({departments:[],categories:[],subcategories:[],locations:[],disciplines:[]});
   const [customFields,setCustomFields]=useState<CustomField[]>([]);
   const tagVocabulary=availableTags.filter(tag=>tag.status===undefined||tag.status==='ACTIVE');
@@ -202,13 +202,12 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
         ? await request('/tickets/intake-batches',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify({...payload,secondaryProposalIds})}).then((value:{primary:{id:string;ticketNumber?:string};secondary:unknown[]})=>({id:value.primary.id,number:value.primary.ticketNumber,count:1+value.secondary.length}))
         : await request('/tickets/requests',actor.session,actor.organizationId,{method:'POST',headers,body:JSON.stringify(payload)}).then((value:{id:string;ticket_number?:string})=>({id:value.id,number:value.ticket_number,count:1}));
       if(!created.id)throw new Error();
-      let failedFile:File|undefined;
-      if(file){try{await upload(created.id,file);}catch{failedFile=file;}}
+      const uploading=file?upload(created.id,file).then(()=>undefined,()=>file):undefined;
       const notice=created.count===1?'درخواست شما ثبت شد.':`${created.count.toLocaleString('fa-IR')} درخواست ثبت شد.`;
-      onCreated(created.id,notice+(failedFile?' پیوست درخواست بارگذاری نشد.':''),created.number,failedFile);
+      onCreated(created.id,notice,created.number,uploading);
      }catch(cause){
       const failure=cause as RequestFailure;
-      const unknown=posting&&(!failure.status||failure.status>=500||failure.status===408);
+      const unknown=uncertain||posting&&(!failure.status||failure.status>=500||failure.status===408);
       setUncertain(unknown);
       setRetryUntil(retryAt(failure));
       setError(unknown?'نتیجهٔ ثبت مشخص نیست. ابتدا صف را بررسی کنید. تلاش دوباره بدون تغییر فرم از همان کلید ثبت استفاده می‌کند.':

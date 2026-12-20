@@ -24,7 +24,7 @@ const statusLabels:Record<string,string>={DRAFT:'پیش‌نویس',OPEN:'باز
 const priorityLabels:Record<string,string>={LOW:'کم',NORMAL:'عادی',HIGH:'بالا',URGENT:'فوری'};
 const activityLabels:Record<string,string>={'ticket.draft_created':'پیش‌نویس ایجاد شد','ticket.submitted':'درخواست ثبت شد','ticket.status_changed':'وضعیت تغییر کرد','ticket.assigned':'مسئول تیکت تغییر کرد','ticket.auto_assigned':'تیکت به‌صورت خودکار واگذار شد','ticket.message_posted':'پیام جدید ثبت شد','ticket.internal_note_added':'یادداشت داخلی ثبت شد','ticket.tag_added':'برچسب افزوده شد','ticket.watched':'پیگیری تیکت فعال شد','ticket.sla_warning':'هشدار نزدیک‌شدن به SLA','ticket.sla_breached':'SLA تیکت نقض شد','ticket.email_received':'درخواست از ایمیل دریافت شد'};
 
-export function TicketDetailPro({actor,ticket,staff,manager,onBack,onRefresh,tags,tagFeedback,reloadTags,stale,initialFailedFile,onClearInitialFailedFile}:{actor:Actor;ticket:Ticket;staff:boolean;manager:boolean;onBack:()=>void;onRefresh:()=>void;tags:{id:string;name:string}[];tagFeedback:ReactNode;reloadTags:()=>void;stale:boolean;initialFailedFile?:File;onClearInitialFailedFile?:()=>void}){
+export function TicketDetailPro({actor,ticket,staff,manager,onBack,onRefresh,tags,tagFeedback,reloadTags,stale,uploading,initialFailedFile,onClearInitialFailedFile}:{actor:Actor;ticket:Ticket;staff:boolean;manager:boolean;onBack:()=>void;onRefresh:()=>void;tags:{id:string;name:string}[];tagFeedback:ReactNode;reloadTags:()=>void;stale:boolean;uploading:boolean;initialFailedFile?:File;onClearInitialFailedFile?:()=>void}){
   const [searchParams,setSearchParams]=useSearchParams();
   const requestedTab=searchParams.get('tab');
   const tab:Tab=requestedTab==='details'||requestedTab==='activity'?requestedTab:'conversation';
@@ -32,7 +32,7 @@ export function TicketDetailPro({actor,ticket,staff,manager,onBack,onRefresh,tag
   const messagesRead=useTicketRead<Message[]>(actor,path+'/messages','گفتگو');
   const notesRead=useTicketRead<Note[]>(actor,staff?path+'/notes':'','یادداشت‌های داخلی');
   const activityRead=useTicketRead<Activity[]>(actor,path+'/activity','فعالیت');
-  const filesRead=useTicketRead<Attachment[]>(actor,path+'/attachments','پیوست‌ها');
+  const filesRead=useTicketRead<Attachment[]>(actor,uploading?'':path+'/attachments','پیوست‌ها');
   const peopleRead=useTicketRead<Person[]>(actor,manager?'/tickets/assignees':'','کارشناسان');
   const messages=messagesRead.data??[];
   const notes=notesRead.data??[];
@@ -63,6 +63,7 @@ export function TicketDetailPro({actor,ticket,staff,manager,onBack,onRefresh,tag
   const [score,setScore]=useState('5');const [ratingComment,setRatingComment]=useState('');
   const [assistBusy,setAssistBusy]=useState(false);
   const [failedFile,setFailedFile]=useState<File|null>(initialFailedFile??null);
+  useEffect(()=>{if(initialFailedFile)setFailedFile(initialFailedFile);},[initialFailedFile]);
   const replyPending=useRef(false);
   const replyFileInput=useRef<HTMLInputElement>(null);
   const drafts=useRef({message:'',note:''});

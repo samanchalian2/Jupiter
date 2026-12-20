@@ -6,13 +6,14 @@ import { reviewState, retryAt, type RequestFailure } from './ticketPolicy';
 type Evidence = { ref:string; viewpoint:string; observed_at:string; fresh_until:string; status:'up'|'down'|'degraded' };
 type Options = { pairId:string; site:string; service:string };
 type Review = {
-  id:string; status:string; site?:string; service?:string; createdAt:string; delivered:boolean;
+  id:string; status:string; site?:string; service?:string; createdAt:string; expiresAt?:string; delivered:boolean;
   receipt:string|null; evidence:Evidence[]; lastObservedAt?:string; canRevoke:boolean;
 };
 type Overview = { options:Options[]; reviews:Review[] };
 const states:Record<string,string> = {
   queued:'در انتظار ارسال', accepted:'در انتظار بررسی', investigating:'در حال بررسی',
   completed:'بررسی تکمیل شد', insufficient:'اطلاعات کافی نیست', failed:'ارسال یا بررسی ناموفق بود',
+  ended:'دسترسی به نتیجه پایان یافته است',
   stale:'اعتبار شاهد پایان یافته است', expired:'مهلت بررسی تمام شد', revoked:'مجوز بررسی پایان یافت',
 };
 const readings = {up:'در دسترس بود',down:'در دسترس نبود',degraded:'دچار افت عملکرد بود'};
@@ -21,20 +22,26 @@ const date=(value:string)=>new Date(value).toLocaleString('fa-IR');
 function ReviewResult({ review, busy, onRevoke }: { review: Review; busy: boolean; onRevoke: (id: string) => void }) {
   const [,redraw]=useState(0);
   const now=Date.now();
-  const evidence = review.status==='completed' ? review.evidence.filter(sample => Date.parse(sample.fresh_until)>now) : [];
-  const expiry=Math.min(...evidence.map(sample=>Date.parse(sample.fresh_until)));
+  const deadline=review.expiresAt?Date.parse(review.expiresAt):Infinity;
+  const ended=deadline<=now;
+  const evidence = !ended && review.status==='completed' ? review.evidence.filter(sample => Date.parse(sample.fresh_until)>now) : [];
+  const expiry=Math.min(ended?Infinity:deadline,...evidence.map(sample=>Date.parse(sample.fresh_until)));
   useEffect(()=>{
     if(!Number.isFinite(expiry))return;
     const timer=setTimeout(()=>redraw(n=>n+1),Math.min(2147483647,Math.max(0,expiry-Date.now())));
     return ()=>clearTimeout(timer);
   },[expiry]);
-  const status=reviewState(review.status,!!evidence.length,!!review.lastObservedAt||!!review.evidence.length);
+  const status=ended && ['queued','accepted','investigating'].includes(review.status)?'expired':
+    ended && ['completed','insufficient'].includes(review.status) && review.lastObservedAt?'ended':
+    reviewState(review.status,!!evidence.length,!!review.lastObservedAt||!!review.evidence.length);
   const newRequestNeeded = ['insufficient','stale','expired'].includes(status);
   return (
     <article className="platform-review-result">
       <h3>{states[status] ?? 'وضعیت نامشخص'}</h3>
       {review.site && <p>{review.site} / {review.service}</p>}
       <p className="hint">زمان درخواست <time dateTime={review.createdAt}>{date(review.createdAt)}</time></p>
+      {review.expiresAt && <p className="hint">مهلت درخواست و دسترسی <time dateTime={review.expiresAt}>{date(review.expiresAt)}</time></p>}
+      {status==='ended' && <p>مهلت دسترسی این درخواست تمام شده است. برای دریافت نتیجهٔ تازه دوباره بررسی کنید.</p>}
       {evidence.length > 0 && (
         <p>در زمان اندازه‌گیری، سرویس {Array.from(new Set(evidence.map(sample => readings[sample.status]))).join('، ')}.</p>
       )}
@@ -52,7 +59,7 @@ function ReviewResult({ review, busy, onRevoke }: { review: Review; busy: boolea
         </p>)}
         {review.receipt && <p>شناسهٔ رسید <bdi>{review.receipt}</bdi></p>}
       </details>}
-      {review.canRevoke && <Button type="button" variant="secondary" disabled={busy} onClick={() => onRevoke(review.id)}>
+      {!ended && review.canRevoke && <Button type="button" variant="secondary" disabled={busy} onClick={() => onRevoke(review.id)}>
         {['queued', 'accepted', 'investigating'].includes(status) ? 'لغو بررسی' : 'لغو دسترسی به نتیجه'}
       </Button>}
     </article>
@@ -69,20 +76,24 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
   const visible = useRef(false);
   const path='/tickets/'+ticketId+'/platform-reviews';
   const latest=useRef(0);
+  const applied=useRef(0);
   const resume=useRef(0);
   const refresh=async(signal?:AbortSignal)=>{
     if(signal?.aborted || Date.now()<resume.current)return;
     const generation=++latest.current;
+    if(!signal)applied.current=generation; // Invalidate pre-mutation polls.
     try {
       const current=await request(path,actor.session,actor.organizationId,{signal}) as Overview;
-      if(signal?.aborted||generation!==latest.current) return;
+      if(signal?.aborted||generation<applied.current) return;
+      applied.current=generation;
       setData(current);
       setUnavailable(false);
       visible.current = current.options.length > 0 || current.reviews.length > 0;
       setPairId(previous=>current.options.some(option=>option.pairId===previous)
         ? previous : current.options.length===1 ? current.options[0].pairId : '');
     } catch (error) {
-      if(!signal?.aborted&&generation===latest.current) {
+      if(!signal?.aborted&&generation>=applied.current) {
+        applied.current=generation;
         resume.current=retryAt(error as RequestFailure);
         setData(null);
         setUnavailable(visible.current);
@@ -93,7 +104,7 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
     const controller=new AbortController();
     void refresh(controller.signal);
     const timer=setInterval(()=>void refresh(controller.signal),4000);
-    return ()=>{latest.current++;controller.abort();clearInterval(timer);};
+    return ()=>{applied.current=++latest.current;controller.abort();clearInterval(timer);};
   },[ticketId,actor.organizationId,actor.session]);
   if (!data) return unavailable ? <Card>
     <section aria-label="بررسی فنی سرویس">

@@ -37,6 +37,8 @@ const api = import.meta.env.VITE_API_URL ?? '/api/v1';
 const savedSession = () => { try { const value:unknown=JSON.parse(sessionStorage.getItem('jupiter.session') ?? 'null'); return isSessionResponse(value)?value:null; } catch { return null; } };
 
 let sessionEpoch = 0;
+// A silent refresh rotates the bearer without ending the active workspace.
+export const ticketSessionEpoch=()=>sessionEpoch;
 let pendingRefresh: {epoch:number;promise:Promise<Session|null>} | null = null;
 
 async function renewSession(): Promise<Session|null> {

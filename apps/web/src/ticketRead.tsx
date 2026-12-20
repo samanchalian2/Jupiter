@@ -9,7 +9,7 @@ type State<T> = {
   time?: number;
   loading?: boolean;
   failure?: RequestFailure;
-  until?: number;
+  waiting?: boolean;
 };
 
 // Each mounted workspace owns its requests. A result can only update its original resource.
@@ -22,7 +22,7 @@ export function useTicketRead<T>(actor: Actor, path: string, label: string) {
   const load = useCallback(() => {
     if (!path || mountedPath.current !== path) return;
     if (cooldown.current > Date.now()) {
-      set(previous => previous.path === path ? previous : {path, failure:previous.failure, until:cooldown.current});
+      set(previous => previous.path === path ? previous : {path,waiting:true});
       return;
     }
     current.current?.abort();
@@ -45,7 +45,7 @@ export function useTicketRead<T>(actor: Actor, path: string, label: string) {
         tick(Date.now());
         set(previous => ({
           ...(failure.status === 401 || failure.status === 403 || failure.status === 404 ? {} : previous),
-          path, failure, until, loading: false,
+          path, failure, loading: false,
         }));
       });
     return () => controller.abort();
@@ -69,7 +69,13 @@ export function useTicketRead<T>(actor: Actor, path: string, label: string) {
   const message = denied ? 'اجازهٔ مشاهده ندارید.' :
     failure?.status === 429 ? 'تعداد درخواست‌ها بیش از حد مجاز است.' :
     failure?.status === 404 ? 'داده در دسترس نیست.' : 'دریافت اطلاعات ناموفق بود.';
-  const feedback = !path ? null : failure ?
+  const feedback = !path ? null : same && state.waiting ?
+    <div className="ticket-notice">
+      <span role="status">{label} در انتظار پایان محدودیت درخواست‌هاست.</span>{' '}
+      <Button type="button" variant="secondary" disabled={!!remaining} onClick={load}>
+        دریافت {label}{remaining ? ' (' + remaining.toLocaleString('fa-IR') + ' ثانیه)' : ''}
+      </Button>
+    </div> : failure ?
     <div className="ticket-notice">
       <span role="alert">{label} — {message}{data !== undefined && state.time &&
         <> آخرین دریافت موفق <time>{new Date(state.time).toLocaleString('fa-IR')}</time></>}</span>{' '}

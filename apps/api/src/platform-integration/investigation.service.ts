@@ -88,7 +88,7 @@ export class InvestigationService {
           const status=!allowed || row.status==='revoked' ? 'revoked' : !live && openStates.includes(row.status)
             ? 'expired' : row.status==='completed' && !evidence.length ? 'insufficient' : row.status;
           return {id:row.id,status,site:pair?.site_label,service:pair?.service_label??'سرویس تحت پایش',
-            createdAt:row.created_at,delivered:allowed && !!row.peer_receipt_id,
+            createdAt:row.created_at,expiresAt:allowed ? row.expires_at : undefined,delivered:allowed && !!row.peer_receipt_id,
             receipt:allowed ? row.peer_receipt_id : null,evidence,
             lastObservedAt:allowed && row.status==='completed' ? row.evidence.map(p=>p.observed_at).sort().at(-1) : undefined,
             canRevoke:row.actor_id===actor.userId && allowed && live && status!=='revoked'};

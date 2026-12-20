@@ -91,6 +91,13 @@ export class TicketService {
       if (ticket.status === 'DRAFT' && !isOwner) throw new ForbiddenException();
       if (ticket.status !== 'DRAFT' && !isOwner && !actor.roles.some((role) => workerRoles.has(role))) throw new ForbiddenException();
       if (to !== 'OPEN' && isOwner && !['RESOLVED', 'CLOSED'].includes(ticket.status)) throw new ForbiddenException();
+      if (!isOwner && !actor.roles.some(role => managerRoles.has(role))) {
+        const assignment = await client.query(
+          'SELECT 1 FROM ticket_assignments WHERE ticket_id=$1 AND assigned_to_user_id=$2 AND ended_at IS NULL FOR UPDATE',
+          [ticketId, actor.userId],
+        );
+        if (!assignment.rowCount) throw new ForbiddenException();
+      }
       assertTransition(ticket.status, to);
       await client.query('UPDATE tickets SET status=$1,updated_at=now() WHERE id=$2', [to, ticketId]);
       await client.query('INSERT INTO ticket_status_transitions(organization_id,ticket_id,from_status,to_status,changed_by_user_id,reason) VALUES($1,$2,$3,$4,$5,$6)', [actor.organizationId,ticketId,ticket.status,to,actor.userId,reason ?? null]);
@@ -102,7 +109,7 @@ export class TicketService {
   async assign(actor: Actor, ticketId: string, assignedToUserId: string) {
     if (!actor.roles.some((role) => managerRoles.has(role))) throw new ForbiddenException();
     return this.database.withOrganization(actor.organizationId, async (client) => {
-      await this.ticket(client, ticketId);
+      await this.ticket(client, ticketId, true);
       const assignee = await client.query('SELECT 1 FROM memberships m JOIN membership_roles mr ON mr.membership_id=m.id JOIN roles r ON r.id=mr.role_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.status=\'active\' AND r.code IN (\'EXPERT\',\'SUPERVISOR\',\'ORG_ADMIN\')', [actor.organizationId,assignedToUserId]);
       if (!assignee.rowCount) throw new NotFoundException('Eligible assignee not found');
       await client.query('UPDATE ticket_assignments SET ended_at=now() WHERE ticket_id=$1 AND ended_at IS NULL', [ticketId]);
