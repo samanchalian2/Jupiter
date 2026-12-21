@@ -405,6 +405,8 @@ button.theme-mode-control:focus-visible {
 }
 
 .ticket-tabs button[aria-selected="true"],
+.ticket-detail-header .ui-status-badge.info,
+.controlled-file,
 .composer-file {
   color: color-mix(in srgb, var(--primary-text) 85%, var(--color-text-primary));
 }
