@@ -405,6 +405,7 @@ button.theme-mode-control:focus-visible {
 }
 
 .ticket-tabs button[aria-selected="true"],
+.reply-channel button[aria-pressed="true"],
 .ticket-detail-header .ui-status-badge.info,
 .controlled-file,
 .composer-file {
@@ -420,7 +421,6 @@ button.theme-mode-control:focus-visible {
   text-decoration-skip-ink: none;
 }
 
-.platform-connection-card .ui-button.secondary,
 .controlled-file,
 .composer-file {
   border-color: currentColor;
@@ -1090,6 +1090,11 @@ dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
 .platform-connection-card {
   min-width: 0;
   border-block-start: 3px solid var(--color-brand);
+}
+
+.platform-connection-card .ui-button.secondary,
+.platform-connection-card .ui-button.secondary:is(:hover, :focus-visible) {
+  border-color: currentColor;
 }
 
 .platform-connection-heading, .platform-connection-title, .platform-connection-badges {
