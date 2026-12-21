@@ -411,6 +411,28 @@ button.theme-mode-control:focus-visible {
   color: color-mix(in srgb, var(--primary-text) 85%, var(--color-text-primary));
 }
 
+/* Keep selection distinct from hover, including when the soft fill is lost. */
+.ticket-tabs button[aria-selected="true"],
+.reply-channel button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
+  text-decoration-skip-ink: none;
+}
+
+.platform-connection-card .ui-button.secondary,
+.controlled-file,
+.composer-file {
+  border-color: currentColor;
+}
+
+/* The native file input is transparent. Put its focus on the visible label. */
+:is(.controlled-file, .composer-file):focus-within,
+:is(.ticket-tabs, .reply-channel, .platform-connection-card) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .recent-work .table-wrap:focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: -2px;
