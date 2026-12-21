@@ -1,5 +1,9 @@
 # Current State
 
+## Gate B remediation · 2026-12-21
+
+Make selected ticket and reply controls distinguishable without color and restore visible keyboard focus on transparent attachment inputs. Strengthen connection and attachment boundaries using existing theme colors. No contract or server policy change.
+
 ## Gate B4 · 2026-12-21
 
 Limited accessibility follow-up on B3. Named graphic, keyboard-scrollable recent work, heading hierarchy and light text contrast. No backend, contract, appearance preset or lifecycle changes. Joint release browser regression and final disposition are tracked under Jupiter-Platform/docs/audits/gate-b4.

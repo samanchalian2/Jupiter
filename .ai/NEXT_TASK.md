@@ -1,5 +1,9 @@
 # Next Task
 
+## Gate B remediation · 2026-12-21
+
+Review CI and joint evidence in Jupiter-Platform/docs/audits/gate-b-remediation. Keep this draft isolated. No merge, beta, production, INT-05 or GOAL-059 without separate authorization.
+
 ## Gate B4 · 2026-12-21
 
 Review the joint Platform B4 evidence with the owner. Stop before merging, beta, production, INT-05 or GOAL-059. Each requires separate approval.
