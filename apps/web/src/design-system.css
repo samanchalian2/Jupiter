@@ -10,7 +10,7 @@
   --color-border-strong: #d9d1e0;
   --color-text-primary: #28232d;
   --color-text-secondary: #655d6b;
-  --color-text-tertiary: #807589;
+  --color-text-tertiary: #716579;
   --color-brand: #796e89;
   --color-brand-hover: #6d627d;
   --color-brand-active: #61566f;
@@ -398,10 +398,35 @@ button.theme-mode-control:focus-visible {
 
 .app-sidebar a.active,
 .mobile-drawer a.active {
-  color: var(--color-brand);
+  color: color-mix(in srgb, var(--primary-text) 85%, var(--color-text-primary));
   background: var(--color-brand-soft);
   border-color: var(--color-brand-border);
   font-weight: 500;
+}
+
+.ticket-tabs button[aria-selected="true"],
+.ticket-detail-header .ui-status-badge.info,
+.controlled-file,
+.composer-file {
+  color: color-mix(in srgb, var(--primary-text) 85%, var(--color-text-primary));
+}
+
+.recent-work .table-wrap:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.page-intro h1 {
+  margin-bottom: 6px;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.recent-work h2, .help-article > h2, .platform-connection-title h2 {
+  font-size: 1.05rem;
+  line-height: 1.45;
+  font-weight: 600;
 }
 
 .app-sidebar a.active { border-inline-start: 2px solid var(--color-brand); }
@@ -1016,7 +1041,7 @@ dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
 .knowledge-search { align-items: end; flex-wrap: wrap; }
 .knowledge-search > label { min-inline-size: 0; flex: 1 1 10rem; margin: 0; }
 .knowledge-search input { margin-block-end: 0; }
-.help-article :is(h3,h4):focus-visible, .article-reader h3:focus-visible { outline-offset: 3px; }
+.help-article :is(h2,h3,h4):focus-visible, .article-reader h3:focus-visible { outline-offset: 3px; }
 .workspace-inbox > label > input[type=checkbox] { inline-size: auto; margin: 0; }
 .header-actions > details:not([open]) > :is(.workspace-inbox,.global-search-panel) { display: none; }
 @media (max-width: 520px) {
@@ -1057,7 +1082,7 @@ dialog.mobile-drawer::backdrop { background: rgba(33, 27, 43, 0.16); }
   margin-block-end: 14px;
 }
 
-.platform-connection-title h3, .platform-connection-summary p, .platform-delivery-lane h4 {
+.platform-connection-title h2, .platform-connection-summary p, .platform-delivery-lane h3 {
   margin: 0;
 }
 

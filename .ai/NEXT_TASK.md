@@ -1,5 +1,9 @@
 # Next Task
 
+## Gate B4 · 2026-12-21
+
+Review the joint Platform B4 evidence with the owner. Stop before merging, beta, production, INT-05 or GOAL-059. Each requires separate approval.
+
 ## Gate B3 · 2026-12-21
 
 Finish B3 evidence review, then stop for owner authorization. No automatic transition to B4, INT-05, GOAL-059 or Production. See Jupiter-Platform run GATE-B3-20261221-01 for measured results. Contract 1.0.0 stays pinned.

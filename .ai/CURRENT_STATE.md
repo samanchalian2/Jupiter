@@ -1,5 +1,9 @@
 # Current State
 
+## Gate B4 · 2026-12-21
+
+Limited accessibility follow-up on B3. Named graphic, keyboard-scrollable recent work, heading hierarchy and light text contrast. No backend, contract, appearance preset or lifecycle changes. Joint release browser regression and final disposition are tracked under Jupiter-Platform/docs/audits/gate-b4.
+
 ## Gate B3 · 2026-12-21
 
 J10 and X01 cover applied ticket filters, clearing by keyboard and the current organization’s connection guide. Keep the B2 branch and PR #2 intact. See Jupiter-Platform run GATE-B3-20261221-01 for measured results. Contract 1.0.0 stays pinned.

@@ -59,7 +59,7 @@ function Moment({value}:{value?:string|null}) {
 
 function QueueLane({kind,rows}:{kind:keyof typeof lanes;rows:Group[]|null}) {
   return <section className="platform-delivery-lane" aria-label={lanes[kind]}>
-    <h4>{lanes[kind]}</h4>
+    <h3>{lanes[kind]}</h3>
     {rows===null ? <p className="hint">وضعیت فعلی در دسترس نیست.</p> : <dl>
       {Object.entries(statuses).map(([key,title])=>{
         const group=rows.find(row=>row.kind===kind && row.status===key);
@@ -155,7 +155,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
       <header className="platform-connection-heading">
         <div className="platform-connection-title">
           <span className="platform-connection-icon"><Cable size={21} aria-hidden="true"/></span>
-          <div><h3 id={titleId}>اتصال به سامانهٔ پایش</h3><span>J-Assist</span></div>
+          <div><h2 id={titleId}>اتصال به سامانهٔ پایش</h2><span>J-Assist</span></div>
         </div>
         <Button type="button" variant="secondary" onClick={change} disabled={loading}>
           <RefreshCw size={16} aria-hidden="true"/> بررسی وضعیت
