@@ -29,7 +29,7 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
     document.querySelector<HTMLLinkElement>('#jupiter-favicon')?.setAttribute('href', source);
   }, [source]);
   useEffect(() => { setWide(source === defaultLogo); }, [source]);
-  return <span className={`brand-logo ${compact ? 'brand-logo-compact' : ''} ${wide ? 'brand-logo-wide' : ''} ${source === defaultLogo ? 'default-brand-logo' : ''}`} aria-label="Jupiter">
+  return <span className={`brand-logo ${compact ? 'brand-logo-compact' : ''} ${wide ? 'brand-logo-wide' : ''} ${source === defaultLogo ? 'default-brand-logo' : ''}`} role="img" aria-label="Jupiter">
     <span className="brand-logo-visual">
       <img src={source} alt="" onLoad={(event) => setWide(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight >= 1.5)} onError={() => { try { localStorage.removeItem('jupiter.brand-logo'); } catch { /* ignored */ } setSource(defaultLogo); }} />
     </span>

@@ -61,7 +61,7 @@ function ScopedHelpCenter({actor}:{actor:Actor}){
   };
   const selected=detail.kind==='ready'&&detail.value.slug===slug?detail.value:null;
   return <section className="page help-center">
-    <div className="page-intro"><div><p className="eyebrow">راهنمای محصول</p><h2>{feature?'راهنمای مرتبط':'راهنمای ژوپیتر'}</h2><p>راهنماهای منتشرشده و متناسب با دسترسی شما.</p></div></div>
+    <div className="page-intro"><div><p className="eyebrow">راهنمای محصول</p><h1>{feature?'راهنمای مرتبط':'راهنمای ژوپیتر'}</h1><p>راهنماهای منتشرشده و متناسب با دسترسی شما.</p></div></div>
     {actor.membership.workspace_type !== 'PERSONAL' && actor.membership.organization_slug &&
       actor.membership.role_codes.some(role=>['ORG_ADMIN','SUPERVISOR'].includes(role)) &&
       <details className="card">
@@ -94,7 +94,7 @@ function ScopedHelpCenter({actor}:{actor:Actor}){
         {!slug&&<p className="hint">برای خواندن، یکی از راهنماها را انتخاب کنید.</p>}
         {slug&&!selected&&detail.kind!=='error'&&<p role="status">در حال دریافت مقاله…</p>}
         {slug&&detail.kind==='error'&&<div className="inline-actions"><p role="alert" className="error">مقاله در دسترس نیست.</p><Button type="button" variant="secondary" onClick={()=>retryDetail(count=>count+1)}>تلاش مجدد برای مقاله</Button></div>}
-        {selected&&<article className="help-article"><p className="eyebrow">{selected.category}</p><h3 ref={titleRef} tabIndex={-1}>{selected.title}</h3>
+        {selected&&<article className="help-article"><p className="eyebrow">{selected.category}</p><h2 ref={titleRef} tabIndex={-1}>{selected.title}</h2>
           <p className="hint">نسخه {selected.version.toLocaleString('fa-IR')} · {new Date(selected.publishedAt).toLocaleDateString('fa-IR')}</p>
           <ArticleBody content={selected.content??''}/>
         </article>}
