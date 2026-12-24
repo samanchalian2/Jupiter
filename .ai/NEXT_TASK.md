@@ -1,5 +1,9 @@
 # Next Task
 
+## INT-05 · Owner review
+
+Review the isolated pairing candidate and the shared INT-05 evidence in Jupiter-Platform. Keep the candidate in draft pending the owner's decision. Merge, Beta, Production and GOAL-059 require separate authorization.
+
 ## Gate B remediation · 2026-12-21
 
 Review CI and joint evidence in Jupiter-Platform/docs/audits/gate-b-remediation. Keep this draft isolated. No merge, beta, production, INT-05 or GOAL-059 without separate authorization.

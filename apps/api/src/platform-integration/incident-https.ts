@@ -6,13 +6,14 @@ import { createServer, type Server } from 'node:https';
 import { TLSSocket } from 'node:tls';
 import { IncidentInbox } from './incident-inbox.service.js';
 import { isoUtc, maxBody, parseIncident, parseInvestigationResult, prefix, ref, Rejected, requireWire, scopes, sha256, time, uuid, version } from './incident-contract.js';
+import type { PlatformPairingService } from './pairing.service.js';
 
 function send(res:ServerResponse,status:number,value:object) {
   res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
   res.end(JSON.stringify(value));
 }
 
-export async function startIncidentHttps(inbox:IncidentInbox,reviews:InvestigationService):Promise<Server|undefined> {
+export async function startIncidentHttps(inbox:IncidentInbox,reviews:InvestigationService,pairing?:PlatformPairingService):Promise<Server|undefined> {
   if(process.env.PLATFORM_INTEGRATION_ENABLED!=='true') return;
   const instance=required('INSTANCE');
   const port=Number(required('PORT'));
@@ -37,6 +38,34 @@ export async function startIncidentHttps(inbox:IncidentInbox,reviews:Investigati
       requireWire(cert.raw && Date.parse(cert.valid_to)>Date.now(),404,'unavailable');
       const peer=sha256(cert.raw);
       const path=req.url??'';
+      const operation=req.method==='POST' && path.startsWith(prefix+'/pairing/v1/')
+        ? path.slice((prefix+'/pairing/v1/').length) : '';
+      if (operation) {
+        requireWire(pairing?.accepts(peer) && ['inspect','claim','recover','sync','revoke'].includes(operation),404,'unavailable');
+        const { 'x-audience':audience,'x-pair-id':id,'x-attempt-id':attemptId,
+          'x-sent-at':sentAt,'x-expires-at':expiresAt,'x-body-sha256':digest}=req.headers;
+        requireWire(audience===instance && typeof id==='string' && uuid.test(id),404,'unavailable');
+        requireWire(typeof attemptId==='string' && uuid.test(attemptId));
+        const sent=time(sentAt),deadline=time(expiresAt),now=Date.now();
+        requireWire(sent<=now && now<deadline && deadline-sent<=60_000 && now-sent<=30_000,410,'expired');
+        const key='pairing:'+peer;
+        for(const [name,value] of rate) if(value.until<=now) rate.delete(name);
+        const budget=rate.get(key)??{until:now+60_000,count:0};
+        rate.set(key,budget);
+        requireWire(++budget.count<=60,429,'limited');
+        requireWire(req.headers['content-type']==='application/json' && !req.headers['content-encoding']);
+        const size=Number(req.headers['content-length']);
+        requireWire(Number.isInteger(size) && size>0 && size<=4096);
+        const data=await bytes(req);
+        requireWire(data.length===size && typeof digest==='string' && sha256(data)===digest);
+        let payload:unknown;
+        try { payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data)); }
+        catch { throw new Rejected(400,'invalid'); }
+        requireWire(payload!==null && typeof payload==='object' && !Array.isArray(payload));
+        await inbox.attempt(peer,attemptId,new Date(deadline+30_000));
+        send(res,200,await pairing!.exchange(id,peer,operation,payload as Record<string,unknown>));
+        return;
+      }
       const capabilities=req.method==='GET' && path===prefix+'/capabilities';
       const eventId=req.method==='GET' && path.startsWith(prefix+'/receipts/') ? path.slice(prefix.length+10) : '';
       const incident=req.method==='POST' && path===prefix+'/incident-events';
