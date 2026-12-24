@@ -21,7 +21,7 @@ try{
   await admin.query(`CREATE DATABASE "${name}"`);created=true;
   source.pathname=`/${name}`;db=new Client({connectionString:source.toString()});await db.connect();
   const files=(await readdir(resolve(api,'migrations'))).filter(file=>file.endsWith('.sql')).sort();
-  if(files.length!==89||files.at(-1)!=='078_platform_operator_status.sql')throw Error('Unexpected migration chain');
+  if(files.length!==90||files.at(-1)!=='079_platform_pairing.sql')throw Error('Unexpected migration chain');
   await db.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
   for(const file of files){
     let sql=await readFile(resolve(api,'migrations',file),'utf8');
