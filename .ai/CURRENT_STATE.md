@@ -1,5 +1,11 @@
 # Current State
 
+## INT-05 · Secure pairing
+
+Organization administrators can invite a specific J-Assist customer for one organization location and approve the exact proposed resource mapping. Migration `079_platform_pairing.sql` stores the invite digest and both approver IDs. The runtime can write a mapping only through the dedicated activation and revocation functions. Existing tickets, receipts and the Integration Contract 1.0.0 stay in place.
+
+Configure the existing private mTLS listener and its pinned J-Assist server, then set `PLATFORM_INTEGRATION_PAIRING_PEER_INSTANCE` and `PLATFORM_INTEGRATION_PAIRING_PEER_CLIENT_FINGERPRINT` to the approved J-Assist client identity. If the pairing identity is absent, existing links continue to use their configured trust and invite creation is unavailable. To suspend delivery, turn off `PLATFORM_INTEGRATION_ENABLED` and restart the API and worker. Retain the schema and the history. Shared evidence and the full operation sequence are tracked under INT-05 in Jupiter-Platform.
+
 ## Gate B remediation · 2026-12-21
 
 Make selected ticket and reply controls distinguishable without color and restore visible keyboard focus on transparent attachment inputs. Strengthen connection and attachment boundaries using existing theme colors. No contract or server policy change.

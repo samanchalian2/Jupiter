@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Cable, RefreshCw } from 'lucide-react';
 import { request, type Actor } from './App';
 import { Button, Card, LoadingState, StatusBadge } from './ui';
+import { PlatformPairing } from './PlatformPairing';
 
 const statuses = {
   waiting:'در انتظار تحویل', retry:'در تلاش دوباره', delivered:'تحویل موفق',
@@ -216,6 +217,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
           </details>}
         </>}
       </>}
+    {actor.membership.role_codes.includes('ORG_ADMIN') && <PlatformPairing actor={actor} onChange={change}/>}
     </section>
   </Card>;
 }
