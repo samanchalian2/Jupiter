@@ -1,3 +1,4 @@
+import { consumeDraft } from '../ticket-drafts/draft-scope.js';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { DatabaseService } from '../database/database.service.js';
@@ -18,10 +19,11 @@ export class ConversationService {
     });
   }
 
-  async addMessage(actor: TicketActor, ticketId: string, body: string) {
+  async addMessage(actor: TicketActor, ticketId: string, body: string, draftVersion?: string) {
     this.validateBody(body);
     return this.database.withOrganization(actor.organizationId, async (client) => {
       const ticket = await this.accessibleTicket(client, actor, ticketId);
+      await consumeDraft(client, actor, 'message:'+ticketId, draftVersion);
       const message = (await client.query('INSERT INTO ticket_messages(organization_id,ticket_id,author_user_id,body) VALUES($1,$2,$3,$4) RETURNING id,author_user_id,body,created_at', [actor.organizationId,ticketId,actor.userId,body.trim()])).rows[0];
       await this.activity(client, actor, ticketId, 'ticket.message_posted', 'REQUESTER');
       const recipients = await this.recipients(client, ticket, actor.organizationId, actor.userId, true);
@@ -37,10 +39,11 @@ export class ConversationService {
     });
   }
 
-  async addNote(actor: TicketActor, ticketId: string, body: string) {
+  async addNote(actor: TicketActor, ticketId: string, body: string, draftVersion?: string) {
     this.validateBody(body);
     return this.database.withOrganization(actor.organizationId, async (client) => {
       const ticket = await this.staffTicket(client, actor, ticketId);
+      await consumeDraft(client, actor, 'note:'+ticketId, draftVersion);
       const note = (await client.query('INSERT INTO ticket_internal_notes(organization_id,ticket_id,author_user_id,body) VALUES($1,$2,$3,$4) RETURNING id,author_user_id,body,created_at', [actor.organizationId,ticketId,actor.userId,body.trim()])).rows[0];
       await this.activity(client, actor, ticketId, 'ticket.internal_note_added', 'STAFF');
       const recipients = await this.recipients(client, ticket, actor.organizationId, actor.userId, false);
@@ -66,7 +69,7 @@ export class ConversationService {
     return [...activities.map((item:any)=>({...item,kind:'activity'})),...messages.map((item:any)=>({...item,kind:'message'})),...notes.map((item:any)=>({...item,kind:'note'}))].sort((a:any,b:any)=>String(a.created_at).localeCompare(String(b.created_at)));
   }
 
-  private async accessibleTicket(client: PoolClient, actor: TicketActor, ticketId: string): Promise<Ticket> {
+  async accessibleTicket(client: PoolClient, actor: TicketActor, ticketId: string): Promise<Ticket> {
     const ticket = (await client.query<Ticket>('SELECT id,requester_user_id FROM tickets WHERE id=$1', [ticketId])).rows[0];
     if (!ticket) throw new NotFoundException('Ticket not found');
     if (ticket.requester_user_id === actor.userId || actor.roles.some((role) => role === 'ORG_ADMIN' || role === 'SUPERVISOR')) return ticket;
@@ -77,7 +80,7 @@ export class ConversationService {
     throw new ForbiddenException();
   }
 
-  private async staffTicket(client: PoolClient, actor: TicketActor, ticketId: string) {
+  async staffTicket(client: PoolClient, actor: TicketActor, ticketId: string) {
     if (!actor.roles.some((role) => staffRoles.has(role))) throw new ForbiddenException();
     return this.accessibleTicket(client, actor, ticketId);
   }

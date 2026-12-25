@@ -290,7 +290,12 @@ function ScopedTicketWorkspace({
           (staff || !composerOpen) ? (
             <Button
               type="button"
-              onClick={() => setComposerOpen(!composerOpen)}
+              onClick={() => {
+                const params=new URLSearchParams(location.search);
+                if(composerOpen)params.delete('compose');else params.set('compose','1');
+                navigate({search:params.toString()},{replace:true});
+                setComposerOpen(!composerOpen);
+              }}
             >
               <Plus size={17} />
               {composerOpen ? "بستن فرم" : staff ? "تیکت جدید" : "درخواست جدید"}
@@ -309,7 +314,7 @@ function ScopedTicketWorkspace({
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {composerOpen && <TicketComposer tagVocabulary={tags} actor={actor} onCreated={onCreated} onCancelled={()=>{setComposerOpen(false);setNotice('پیش‌نویس درخواست حذف شد.');}} />}
+      {composerOpen && <TicketComposer tagVocabulary={tags} actor={actor} onCreated={onCreated} onCancelled={()=>{navigate('/tickets',{replace:true});setComposerOpen(false);setNotice('پیش‌نویس درخواست حذف شد.');}} />}
       <section className="ticket-history-section">
         <div className="ticket-history-heading">
           <div>

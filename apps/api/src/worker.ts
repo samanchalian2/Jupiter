@@ -18,6 +18,14 @@ async function bootstrap() {
   const database=app.get(DatabaseService);
   const directory=app.get(DirectoryConnectorService);
   const observation=app.get(HubBindingService);
+  // A dormant account may never open the form again. Purge expired rows
+  // independently of the request path, without granting a cross-tenant API role.
+  const purgeDrafts=async()=>{
+    try{await database.query('DELETE FROM ticket_draft_snapshots WHERE expires_at<=now()');}
+    catch{console.warn('Expired ticket draft cleanup deferred.');}
+  };
+  void purgeDrafts();
+  setInterval(()=>void purgeDrafts(),60_000).unref();
   const run=()=>runLifecycleWorkerCycle({lifecycle,commercial,database,directory,observation});
   if(process.env.PLATFORM_INTEGRATION_ENABLED==='true'){
     const reviews=app.get(InvestigationService);

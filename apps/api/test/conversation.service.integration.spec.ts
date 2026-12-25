@@ -1,3 +1,4 @@
+import { TicketDraftService, serializeDraft } from '../src/ticket-drafts/ticket-draft.service.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConversationService } from '../src/conversation/conversation.service.js';
@@ -64,5 +65,35 @@ describe('ConversationService integration', () => {
       await expect(conversations.listMessages(actor(requesterId, ['REQUESTER'], otherOrganizationId), ticketId)).rejects.toBeInstanceOf(NotFoundException);
       await expect(database.withOrganization(organizationId, (client) => client.query('UPDATE ticket_internal_notes SET body=\'changed\' WHERE id=$1', [note.id]))).rejects.toThrow();
     } finally { subscription.unsubscribe(); }
+  });
+});
+
+describe('server-side draft boundaries',()=>{
+  const drafts=new TicketDraftService(database,conversations);
+  it('rejects credentials and files even inside supported fields',()=>{
+    for(const payload of [{customFields:{password:'dummy'}},{messageDraft:'Bearer synthetic'},{file:'demo'},
+      {tags:[{name:'example',token:'dummy'}]},{title:'رمز عبور: آزمایشی'}]){
+      expect(()=>serializeDraft('new',payload)).toThrow();
+    }
+  });
+  it('isolates roles, organizations, channels and competing versions',async()=>{
+    const manager=actor(managerId,['ORG_ADMIN']);
+    const key='note:'+ticketId;
+    const save=(version:string|null,body:string)=>drafts.access(manager,key,'ORG_ADMIN',{version,payload:{body}});
+    const first=await save(null,'private');
+    const read=await drafts.access(manager,key,'ORG_ADMIN');
+    expect(read.expiresAt).toEqual(first.expiresAt);
+    expect(read.payload).toEqual({body:'private'});
+    expect((await drafts.access(manager,'message:'+ticketId,'ORG_ADMIN')).payload).toBeNull();
+    expect((await drafts.access(actor(expertId,['ORG_ADMIN']),key,'ORG_ADMIN')).payload).toBeNull();
+    await expect(drafts.access(actor(managerId,['ORG_ADMIN'],otherOrganizationId),key,'ORG_ADMIN')).rejects.toThrow(NotFoundException);
+    await expect(drafts.access(actor(managerId,['REQUESTER']),key,'REQUESTER')).rejects.toThrow(ForbiddenException);
+    await expect(drafts.access(manager,key,'EXPERT')).rejects.toThrow(ForbiddenException);
+    const writes=await Promise.allSettled([save(first.version,'tab A'),save(first.version,'tab B')]);
+    expect(writes.filter(r=>r.status==='fulfilled')).toHaveLength(1);
+    await expect(conversations.addNote(manager,ticketId,'stale',first.version)).rejects.toMatchObject({status:409});
+    const latest=await drafts.access(manager,key,'ORG_ADMIN');
+    await conversations.addNote(manager,ticketId,latest.payload.body,latest.version);
+    expect((await drafts.access(manager,key,'ORG_ADMIN')).version).toBeNull();
   });
 });

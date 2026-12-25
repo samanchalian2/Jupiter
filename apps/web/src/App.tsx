@@ -1,3 +1,4 @@
+import { canReplay,clearContinuity,destination,expired,reauthenticate,revoked } from './continuity';
 import { ChangeEvent, FormEvent, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, ChevronLeft, CircleUserRound, ClipboardList, Eye, EyeOff, FileBarChart, LayoutDashboard, LogOut, Menu, Moon, PackageOpen, Settings, ShieldCheck, Sun, X } from 'lucide-react';
@@ -47,7 +48,8 @@ async function renewSession(): Promise<Session|null> {
   const owner=savedSession();
   const promise=(async()=>{
     const response=await fetch(`${api}/auth/refresh`,{method:'POST',credentials:'include'});
-    if(!response.ok)return null;
+    if(response.status===401||response.status===403)return null;
+    if(!response.ok)throw new Error('بررسی نشست ممکن نشد. اتصال را بررسی کنید.');
     const next=await response.json() as Session;
     if(epoch!==sessionEpoch||!isSessionResponse(next)||!canApplyRefreshedSession(owner,savedSession(),next))return null;
     sessionStorage.setItem('jupiter.session',JSON.stringify(next));
@@ -69,20 +71,24 @@ export async function request(path:string,session:Session,organizationId:string,
   if(response.status===401) {
     const next=await renewSession();
     assertCurrent();
-    if(next) {response=await send(next.accessToken);assertCurrent();}
-    else {
+    const previous=session.user.memberships.find(m=>m.organization_id===organizationId);
+    const current=next?.user.memberships.find(m=>m.organization_id===organizationId);
+    const changed=previous&&(!current||current.organization_status==='suspended'||[...previous.role_codes].sort().join()!==[...current.role_codes].sort().join());
+    if(next&&!changed&&canReplay(init?.method)){response=await send(next.accessToken);assertCurrent();}
+    if(response.status===401){
       sessionEpoch++;sessionStorage.removeItem('jupiter.session');
-      const returnTo=`${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if(returnTo.startsWith('/')&&!returnTo.startsWith('//')){
-        sessionStorage.setItem('jupiter.auth.returnTo',returnTo);
-        sessionStorage.setItem('jupiter.auth.notice','برای ادامهٔ همین درخواست، دوباره وارد شوید. نشست یا مجوز این حساب پایان یافته است.');
-      }
+      const path=destination(window.location.pathname+window.location.search);
+      sessionStorage.setItem('jupiter.auth.returnTo',path);
+      sessionStorage.setItem('jupiter.auth.owner',session.user.id??'');
+      const notice=!next?expired:changed||canReplay(init?.method)?revoked:reauthenticate;
+      sessionStorage.setItem('jupiter.auth.notice',notice);
       window.dispatchEvent(new Event('jupiter:session-expired'));
+      throw Object.assign(new Error(notice),{status:401});
     }
   }
   if(!response.ok) {
     const payload=await response.json().catch(()=>({message:'خطا در ارتباط با سرور'}));
-    const message=response.status===401?(String(payload.message||'').toLowerCase().includes('credential')||String(payload.message||'').includes('مجوز')?'مجوز شما تغییر کرده است؛ برای ادامه دوباره وارد شوید.':'نشست شما پایان یافته است؛ دوباره وارد شوید.'):payload.message??'خطا در ارتباط با سرور';
+    const message=response.status===403?'برای این کار مجوز ندارید یا دسترسی شما تغییر کرده است. با مدیر سازمان تماس بگیرید.':payload.message??'خطا در ارتباط با سرور';
     throw Object.assign(new Error(message), {
       status: response.status, retryAfter: response.headers.get('Retry-After'),
     });
@@ -96,8 +102,16 @@ export function App() {
   const [session, setSession] = useState<Session | null>(savedSession);
   const [organizationId, setOrganizationId] = useState(session?.user.memberships[0]?.organization_id ?? '');
   useEffect(() => { if (session) return; void fetch(`${api}/appearance`).then((response) => response.ok ? response.json() : null).then((value: PlatformAppearanceValue | null) => { if (value) applyPlatformAppearance(value); }).catch(() => undefined); }, [session]);
-  const login = (value: Session) => { sessionEpoch++; sessionStorage.setItem('jupiter.session', JSON.stringify(value)); window.dispatchEvent(new Event('jupiter:session-refreshed')); setSession(value); setOrganizationId(value.user.memberships[0]?.organization_id ?? ''); };
-  const logout = () => { sessionEpoch++; void fetch(`${api}/auth/logout`, { method: 'POST', credentials: 'include' }); sessionStorage.removeItem('jupiter.session'); window.dispatchEvent(new Event('jupiter:session-ended')); setSession(null); setOrganizationId(''); };
+  const login = (value: Session) => {
+    const owner=sessionStorage.getItem('jupiter.auth.owner');
+    const target=sessionStorage.getItem('jupiter.auth.returnTo');
+    if(target||window.location.pathname!=='/'){
+      const path=owner&&owner!==value.user.id?'/':destination(target??window.location.pathname+window.location.search,value);
+      window.history.replaceState({},'',path);
+    }
+    clearContinuity();
+    sessionEpoch++; sessionStorage.setItem('jupiter.session', JSON.stringify(value)); window.dispatchEvent(new Event('jupiter:session-refreshed')); setSession(value); setOrganizationId(value.user.memberships[0]?.organization_id ?? ''); };
+  const logout = () => { clearContinuity();window.history.replaceState({},'','/');sessionEpoch++; void fetch(`${api}/auth/logout`, { method: 'POST', credentials: 'include' }); sessionStorage.removeItem('jupiter.session'); window.dispatchEvent(new Event('jupiter:session-ended')); setSession(null); setOrganizationId(''); };
   useEffect(() => { const update = () => setSession(savedSession()); const expire = () => { setSession(null); setOrganizationId(''); }; window.addEventListener('jupiter:session-refreshed', update); window.addEventListener('jupiter:session-expired', expire); return () => { window.removeEventListener('jupiter:session-refreshed', update); window.removeEventListener('jupiter:session-expired', expire); }; }, []);
   if (!session) return <PublicEntry onSession={login} />;
   const verificationToken = new URLSearchParams(window.location.search).get('verify');
@@ -278,10 +292,10 @@ function PublicEntry({ onSession }: { onSession: (session: Session) => void }) {
 function Login({ onSession, onRegister }: { onSession: (session: Session) => void; onRegister: () => void }) {
   const [challenge,setChallenge]=useState<PasswordChangeChallenge|null>(null);
   const [identifier, setIdentifier] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [visible, setVisible] = useState(false);
-  const [continuity,setContinuity]=useState(()=>sessionStorage.getItem('jupiter.auth.notice')||'');
-  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(''); try { const response = await fetch(`${api}/auth/login`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier, email: identifier.includes('@') ? identifier : undefined, password }) }); if (!response.ok) throw new Error(response.status===429?'تعداد تلاش‌های ورود زیاد است؛ یک دقیقه دیگر دوباره امتحان کنید.':'اطلاعات ورود صحیح نیست.'); const result:unknown=await response.json(); if(isPasswordChangeChallenge(result)){sessionEpoch++;sessionStorage.removeItem('jupiter.session');setPassword('');setChallenge(result);}else if(isSessionResponse(result)){sessionStorage.removeItem('jupiter.auth.notice');sessionStorage.removeItem('jupiter.auth.returnTo');onSession(result);}else throw new Error('پاسخ ورود معتبر نیست.'); } catch (cause) { setError(cause instanceof Error?cause.message:'امکان ورود وجود ندارد.'); } finally { setBusy(false); } }
+  const [continuity]=useState(()=>sessionStorage.getItem('jupiter.auth.notice')||(destination(window.location.pathname)!=='/'?'برای ادامهٔ درخواست وارد حساب خود شوید.':''));
+  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(''); try { const response = await fetch(`${api}/auth/login`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier, email: identifier.includes('@') ? identifier : undefined, password }) }); if (!response.ok) throw new Error(response.status===429?'تعداد تلاش‌های ورود زیاد است؛ یک دقیقه دیگر دوباره امتحان کنید.':'اطلاعات ورود صحیح نیست.'); const result:unknown=await response.json(); if(isPasswordChangeChallenge(result)){sessionEpoch++;sessionStorage.removeItem('jupiter.session');setPassword('');setChallenge(result);}else if(isSessionResponse(result)){onSession(result);}else throw new Error('پاسخ ورود معتبر نیست.'); } catch (cause) { setError(cause instanceof Error?cause.message:'امکان ورود وجود ندارد.'); } finally { setBusy(false); } }
   if(challenge)return <FirstLoginPasswordChange challenge={challenge} onSession={onSession} onCancel={()=>{setChallenge(null);setPassword('');}}/>;
-  return <main className="login-page"><section className="login-card"><div className="login-brand-row"><BrandLogo/><ThemeModeControl compact/></div><div><p className="eyebrow">ورود امن</p><h1>به ژوپیتر خوش آمدید</h1><p>برای خدمات شخصی یا فضای کاری سازمان خود وارد شوید.</p></div>{continuity&&<p className="hint" role="status">{continuity} مقصد داخلی قبلی پس از ورود حفظ می‌شود.</p>}<form onSubmit={submit}><label>ایمیل یا نام کاربری<input dir="ltr" className="login-credential" autoCapitalize="none" spellCheck={false} value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required /></label><label>رمز عبور<span className="password-input"><input dir="ltr" className="login-credential" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} type={visible?'text':'password'} autoComplete="current-password" required/><IconButton type="button" label={visible?'پنهان‌کردن رمز':'نمایش رمز'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</IconButton></span></label>{error && <p className="error" role="alert">{error}</p>}<Button loading={busy}>ورود به سامانه</Button><button type="button" className="login-register-link" onClick={onRegister}>ساخت حساب کاربری</button><a className="login-register-link" href={organizationApplicationsPath}>درخواست ثبت سازمان و پیگیری درخواست‌ها</a></form></section></main>;
+  return <main className="login-page"><section className="login-card"><div className="login-brand-row"><BrandLogo/><ThemeModeControl compact/></div><div><p className="eyebrow">ورود امن</p><h1>به ژوپیتر خوش آمدید</h1><p>برای خدمات شخصی یا فضای کاری سازمان خود وارد شوید.</p></div>{continuity&&<p className="hint" role="status">{continuity}</p>}<form onSubmit={submit}><label>ایمیل یا نام کاربری<input dir="ltr" className="login-credential" autoCapitalize="none" spellCheck={false} value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required /></label><label>رمز عبور<span className="password-input"><input dir="ltr" className="login-credential" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} type={visible?'text':'password'} autoComplete="current-password" required/><IconButton type="button" label={visible?'پنهان‌کردن رمز':'نمایش رمز'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</IconButton></span></label>{error && <p className="error" role="alert">{error}</p>}<Button loading={busy}>ورود به سامانه</Button><button type="button" className="login-register-link" onClick={onRegister}>ساخت حساب کاربری</button><a className="login-register-link" href={organizationApplicationsPath}>درخواست ثبت سازمان و پیگیری درخواست‌ها</a></form></section></main>;
 }
 
 function OrganizationApplicationsPage({ session, onLogout }: { session: Session; onLogout: () => void }) {

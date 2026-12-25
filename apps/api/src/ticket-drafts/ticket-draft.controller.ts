@@ -1,20 +1,20 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Param, Post, Query } from '@nestjs/common';
 import { TicketActorService } from '../tickets/ticket-actor.service.js';
 import { TicketDraftService } from './ticket-draft.service.js';
 
-@Controller('ticket-drafts')
+@Controller('ticket-drafts/:key')
 export class TicketDraftController {
   constructor(private readonly actors: TicketActorService, private readonly drafts: TicketDraftService) {}
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  async get(@Headers('authorization') a: string, @Headers('x-organization-id') o: string,
+    @Param('key') key: string, @Query('roles') roles: string) {
+    return this.drafts.access(await this.actors.fromHeaders(a,o), key, roles);
+  }
   @Post()
-  save(@Headers('authorization') a: string | undefined, @Headers('x-organization-id') o: string | undefined, @Body() body: { key?: string; payload?: unknown } = {}) {
-    return this.actors.fromHeaders(a, o).then((actor) => this.drafts.save(actor, body.key ?? '', body.payload));
-  }
-  @Get(':id')
-  get(@Param('id') id: string, @Headers('authorization') a: string | undefined, @Headers('x-organization-id') o: string | undefined) {
-    return this.actors.fromHeaders(a, o).then((actor) => this.drafts.get(actor, id));
-  }
-  @Delete(':id')
-  remove(@Param('id') id: string, @Headers('authorization') a: string | undefined, @Headers('x-organization-id') o: string | undefined) {
-    return this.actors.fromHeaders(a, o).then((actor) => this.drafts.remove(actor, id));
+  async save(@Headers('authorization') a: string, @Headers('x-organization-id') o: string,
+    @Param('key') key: string, @Query('roles') roles: string,
+    @Body() input: { version: string|null; payload: unknown }) {
+    return this.drafts.access(await this.actors.fromHeaders(a,o), key, roles, input ?? {});
   }
 }

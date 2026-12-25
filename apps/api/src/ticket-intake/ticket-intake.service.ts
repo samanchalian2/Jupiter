@@ -1,3 +1,4 @@
+import { consumeDraft } from '../ticket-drafts/draft-scope.js';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -407,11 +408,12 @@ export class TicketIntakeService {
     return existingClient?work(existingClient):this.database.withOrganization(actor.organizationId,work);
   }
 
-  async createBatch(actor:TicketActor,data:CreateDraftData & {intakeSessionId:string;secondaryProposalIds?:string[];supportTeam?:'ORGANIZATION'|'JUPITER'},requestKey?:string) {
+  async createBatch(actor:TicketActor,data:CreateDraftData & {draftVersion?:string;intakeSessionId:string;secondaryProposalIds?:string[];supportTeam?:'ORGANIZATION'|'JUPITER'},requestKey?:string) {
     if (!data.intakeSessionId) throw new BadRequestException('Ticket intake is required');
     if (!data.title?.trim() || data.title.trim().length<3 || data.title.trim().length>200 || !data.description?.trim() || data.description.length>10_000) throw new BadRequestException('Title and description are required');
     const selected=[...new Set((data.secondaryProposalIds??[]).filter((id):id is string=>typeof id==='string'))].slice(0,2);
     return this.submission(actor,{mode:'BATCH',data},requestKey,async client=>{
+      await consumeDraft(client,actor,'new',data.draftVersion);
       const session=await this.owned(client,actor,data.intakeSessionId,true);this.assertMutable(session);
       if(session.status!=='SUCCEEDED')throw new BadRequestException('Ticket intake must finish before batch creation');
       const proposals=(session.secondary_issues??[]) as Array<{id?:string;selectable?:boolean;eligible?:boolean;ticket?:CreateDraftData;summary?:string}>;
@@ -445,9 +447,10 @@ export class TicketIntakeService {
       return result;
     });
   }
-  async createRequest(actor:TicketActor,data:CreateDraftData&{intakeSessionId?:string;supportTeam?:'ORGANIZATION'|'JUPITER'},key:string) {
+  async createRequest(actor:TicketActor,data:CreateDraftData&{draftVersion?:string;intakeSessionId?:string;supportTeam?:'ORGANIZATION'|'JUPITER'},key:string) {
     if(!key)throw new BadRequestException('کلید ثبت الزامی است.');
     return this.submission(actor,{mode:'SINGLE',data},key,async c=>{
+      await consumeDraft(c,actor,'new',data.draftVersion);
       const ticket=await this.createDraft(actor,data,c,data.supportTeam==='JUPITER');
       const submitted=await this.tickets.submitWithClient(c,actor,ticket,data.supportTeam);
       return {id:submitted.id,ticket_number:ticket.ticket_number,status:submitted.status};

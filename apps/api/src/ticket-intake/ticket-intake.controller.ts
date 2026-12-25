@@ -72,7 +72,7 @@ export class TicketIntakeController {
   }
 
   @Post('tickets/requests')
-  async request(@Headers('authorization') a:string|undefined,@Headers('x-organization-id') o:string|undefined,@Headers('idempotency-key') key:string,@Body() body:import('../tickets/ticket.service.js').CreateDraftData&{intakeSessionId?:string;supportTeam?:'ORGANIZATION'|'JUPITER'}) {
+  async request(@Headers('authorization') a:string|undefined,@Headers('x-organization-id') o:string|undefined,@Headers('idempotency-key') key:string,@Body() body:import('../tickets/ticket.service.js').CreateDraftData&{draftVersion?:string;intakeSessionId?:string;supportTeam?:'ORGANIZATION'|'JUPITER'}) {
     return this.intakes.createRequest(await this.actors.fromHeaders(a,o),body,key);
   }
   @Post('tickets/drafts')
@@ -81,7 +81,7 @@ export class TicketIntakeController {
   }
 
   @Post('tickets/intake-batches')
-  async batch(@Headers('authorization') authorization?:string,@Headers('x-organization-id') organizationId?:string,@Headers('idempotency-key') key?:string,@Body() body:{title:string;description:string;priority?:string;departmentId?:string;categoryId?:string;subcategoryId?:string;locationId?:string;disciplineId?:string;customFields?:Record<string,unknown>;tags?:Array<{id?:string;name?:string;kind?:'DOMAIN'|'SERVICE_ASSET'|'ISSUE_TYPE'|'IMPACT_SCOPE'|'CONTEXT'|'OTHER'}>;intakeSessionId:string;secondaryProposalIds?:string[];supportTeam?:'ORGANIZATION'|'JUPITER'}={title:'',description:'',intakeSessionId:''}) {
+  async batch(@Headers('authorization') authorization?:string,@Headers('x-organization-id') organizationId?:string,@Headers('idempotency-key') key?:string,@Body() body:{draftVersion?:string;title:string;description:string;priority?:string;departmentId?:string;categoryId?:string;subcategoryId?:string;locationId?:string;disciplineId?:string;customFields?:Record<string,unknown>;tags?:Array<{id?:string;name?:string;kind?:'DOMAIN'|'SERVICE_ASSET'|'ISSUE_TYPE'|'IMPACT_SCOPE'|'CONTEXT'|'OTHER'}>;intakeSessionId:string;secondaryProposalIds?:string[];supportTeam?:'ORGANIZATION'|'JUPITER'}={title:'',description:'',intakeSessionId:''}) {
     return this.intakes.createBatch(await this.actors.fromHeaders(authorization,organizationId),body,key);
   }
 }

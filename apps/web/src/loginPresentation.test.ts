@@ -1,3 +1,5 @@
+import { canReplay,destination,expired } from './continuity';
+import type { Session } from './App';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const app=readFileSync(new URL('./App.tsx',import.meta.url),'utf8');
@@ -19,6 +21,13 @@ describe('login presentation',()=>{
   it('records the internal destination and explains why a session must be renewed',()=>{
     expect(app).toContain("jupiter.auth.returnTo");
     expect(app).toContain("jupiter.auth.notice");
-    expect(app).toContain('برای ادامهٔ همین درخواست، دوباره وارد شوید');
+    expect(expired).toContain('برای ادامهٔ همین درخواست، دوباره وارد شوید');
+    const session={user:{memberships:[{organization_slug:'lab'}]}} as Session;
+    for(const raw of ['//example.com','/\\evil','https://evil','/o/lab/../admin','/o/%2f','/o/other/tickets','/platform'])
+      expect(destination(raw,session)).toBe('/');
+    expect(destination('/o/lab/tickets?compose=1&token=dummy#secret',session)).toBe('/o/lab/tickets?compose=1');
+    expect(destination('/organization-applications?next=//evil')).toBe('/organization-applications');
+    expect(canReplay()).toBe(true);
+    for(const method of ['POST','PUT','PATCH','DELETE'])expect(canReplay(method)).toBe(false);
   });
 });

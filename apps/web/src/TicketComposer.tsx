@@ -1,3 +1,4 @@
+import { useTicketDraft } from './useTicketDraft';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Mic, Paperclip, Pause, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { Actor } from './App';
@@ -55,10 +56,6 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
   const [confirmBatchOpen,setConfirmBatchOpen]=useState(false);
   const [confirmCancelOpen,setConfirmCancelOpen]=useState(false);
   const [cancelBusy,setCancelBusy]=useState(false);
-  const [draftReady,setDraftReady]=useState(false);
-  const [draftNotice,setDraftNotice]=useState<'saving'|'saved'|'failed'|''>('');
-  const draftIdRef=useRef<string|null>(null);
-  const draftKey=`jupiter.ticket-draft:${actor.session.user.id ?? 'unknown'}:${actor.organizationId}`;
   const [clarificationFor,setClarificationFor]=useState<{id:string;title:string}|null>(null);
   const [smartIntakeEnabled,setSmartIntakeEnabled]=useState(false);
   const descriptionRef=useRef<HTMLTextAreaElement>(null);
@@ -66,35 +63,15 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
   const pollAbortRef=useRef<AbortController|null>(null);
 
   useEffect(()=>{descriptionRef.current?.focus();},[]);
-  useEffect(()=>{
-    let active=true;
-    setDraftReady(false);draftIdRef.current=null;setDraftNotice('');
-    const stored=sessionStorage.getItem(draftKey);
-    if(!stored){setDraftReady(true);return ()=>{active=false;};}
-    request(`/ticket-drafts/${encodeURIComponent(stored)}`,actor.session,actor.organizationId).then((result:{id:string;payload?:Partial<TicketFormState & {supportTeam?:SupportTeam;messageDraft?:string}>})=>{
-      if(!active)return;
-      const payload=result.payload ?? {};
-      if(payload.title||payload.description||payload.messageDraft||payload.tags?.length){
-        setForm(current=>({...current,...payload,customFields:payload.customFields ?? current.customFields,tags:payload.tags ?? current.tags}));
-        if(typeof payload.messageDraft==='string')setMessageDraft(payload.messageDraft);
-        if(payload.supportTeam==='ORGANIZATION'||payload.supportTeam==='JUPITER')setSupportTeam(payload.supportTeam);
-      }
-      draftIdRef.current=result.id;setDraftNotice('saved');setDraftReady(true);
-    }).catch(()=>{sessionStorage.removeItem(draftKey);setDraftReady(true);}).catch(()=>undefined);
-    return ()=>{active=false;};
-  },[draftKey,actor.organizationId,actor.session.accessToken]);
-  useEffect(()=>{
-    if(!draftReady)return;
-    const payload={...form,messageDraft,supportTeam};
-    if(!form.title.trim()&&!form.description.trim()&&!messageDraft.trim()&&!file&&!recording&&!intake)return;
-    const timer=window.setTimeout(()=>{
-      setDraftNotice('saving');
-      request('/ticket-drafts',actor.session,actor.organizationId,{method:'POST',body:JSON.stringify({key:draftKey,payload})})
-        .then((result:{id:string})=>{draftIdRef.current=result.id;sessionStorage.setItem(draftKey,result.id);setDraftNotice('saved');})
-        .catch(()=>setDraftNotice('failed'));
-    },800);
-    return ()=>window.clearTimeout(timer);
-  },[draftReady,draftKey,form,messageDraft,supportTeam,file,recording,intake,actor.organizationId,actor.session.accessToken]);
+  const hasText=Boolean(messageDraft||form.title||form.description||form.tags.length||Object.keys(form.customFields).length||
+    form.categoryId||form.subcategoryId||form.departmentId||form.disciplineId||form.locationId||form.priority!=='NORMAL'||supportTeam!=='ORGANIZATION');
+  const draft=useTicketDraft(actor,'new',hasText?{...form,tags:form.tags.map(({id,name,kind})=>({id,name,kind})),messageDraft,supportTeam}:null,saved=>{
+    const {messageDraft:message='',supportTeam:team='ORGANIZATION',...fields}=saved??{};
+    setForm({...initialForm,...fields,description:''});
+    setMessageDraft([saved?.description,message].filter(Boolean).join('\n'));
+    setSupportTeam(team);
+    if(saved)setDetailsOpen(true);
+  });
   useEffect(()=>{Promise.all([
     request('/tickets/catalog/departments',actor.session,actor.organizationId),
     request('/tickets/catalog/categories',actor.session,actor.organizationId),
@@ -225,7 +202,8 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
       const usableIntake=intake&&!processingStatuses.has(intake.status)?intake.id:undefined;
       if(recording)throw new Error('برای ثبت صدای ضبط‌شده، ابتدا پیام را ارسال کنید یا صدا را حذف کنید.');
       const finalDescription=form.description.trim()||intake?.description||messageDraft.trim();
-      const payload={...form,supportTeam,description:finalDescription,departmentId:form.departmentId||undefined,categoryId:form.categoryId||undefined,subcategoryId:form.subcategoryId||undefined,locationId:form.locationId||undefined,disciplineId:form.disciplineId||undefined,intakeSessionId:usableIntake};
+      const draftVersion=await draft.prepare();
+      const payload={...form,draftVersion,supportTeam,description:finalDescription,departmentId:form.departmentId||undefined,categoryId:form.categoryId||undefined,subcategoryId:form.subcategoryId||undefined,locationId:form.locationId||undefined,disciplineId:form.disciplineId||undefined,intakeSessionId:usableIntake};
       const fingerprint=JSON.stringify({...payload,secondaryProposalIds});
       if(uncertain&&submissionRef.current?.payload!==fingerprint&&!window.confirm('نتیجهٔ ثبت قبلی مشخص نیست. تغییرات فرم یک درخواست تازه می‌سازد. درخواست تازه را ارسال می‌کنید؟'))return;
       if(!submissionRef.current||submissionRef.current.payload!==fingerprint)submissionRef.current={key:idempotencyKey(),payload:fingerprint};
@@ -237,8 +215,7 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
       if(!created.id)throw new Error();
       const uploading=file?upload(created.id,file).then(()=>undefined,()=>file):undefined;
       const notice=created.count===1?'درخواست شما ثبت شد.':`${created.count.toLocaleString('fa-IR')} درخواست ثبت شد.`;
-      if(draftIdRef.current){void request(`/ticket-drafts/${draftIdRef.current}`,actor.session,actor.organizationId,{method:'DELETE'}).catch(()=>undefined);}
-      sessionStorage.removeItem(draftKey);draftIdRef.current=null;
+      draft.complete();
       onCreated(created.id,notice,created.number,uploading);
      }catch(cause){
       const failure=cause as RequestFailure;
@@ -247,7 +224,7 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
       setRetryUntil(retryAt(failure));
       setError(unknown?'نتیجهٔ ثبت مشخص نیست. ابتدا صف را بررسی کنید. تلاش دوباره بدون تغییر فرم از همان کلید ثبت استفاده می‌کند.':
         failure.status===429?'تعداد درخواست‌ها بیش از حد مجاز است. کمی صبر کنید.':failure.message||'ثبت درخواست تأیید نشد.');
-    }finally{savingTicket.current=false;setSubmitBusy(false);}
+    }finally{draft.resume();savingTicket.current=false;setSubmitBusy(false);}
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
@@ -262,8 +239,7 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
       pollAbortRef.current?.abort();
       recorderRef.current?.destroy();
       if(intake)await request(`/ticket-intakes/${intake.id}/cancel`,actor.session,actor.organizationId,{method:'POST'});
-      if(draftIdRef.current)await request(`/ticket-drafts/${draftIdRef.current}`,actor.session,actor.organizationId,{method:'DELETE'});
-      sessionStorage.removeItem(draftKey);draftIdRef.current=null;
+      await draft.discard();
       setRecording(null);setRecordingSeconds(0);setMessageDraft('');setForm(initialForm);setIntake(null);setPipeline('');setGuidance([]);setAiFields(new Set());setSecondaryProposalIds([]);setClarificationFor(null);setFile(null);
       onCancelled();
     } catch (cause) {
@@ -285,7 +261,7 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
   const confirmBatchBody=`درخواست اصلی و ${secondaryProposalIds.length} درخواست جداگانه ثبت می‌شوند. پیوست‌ها و پیام‌های صوتی فقط به درخواست اصلی منتقل خواهند شد.${reviewTitles.length?` هشدار: اطمینان AI برای «${reviewTitles.join('، ')}» پایین است؛ پیش از ثبت بررسی کنید.`:''}`;
   const openClarification=(issue:{id:string;summary:string;ticket?:Partial<TicketFormState>})=>{setClarificationFor({id:issue.id,title:issue.ticket?.title??issue.summary});setError('');globalThis.setTimeout(()=>descriptionRef.current?.focus(),0);};
   const hasConversation=Boolean(intake?.messages?.length);
-  const hasCancellableDraft=Boolean(intake||messageDraft.trim()||form.description.trim()||recording||file);
+  const hasCancellableDraft=Boolean(hasText||intake||messageDraft.trim()||form.description.trim()||recording||file);
   const clarificationInConversation=Boolean(intake?.clarificationQuestion&&intake.messages?.some(message=>message.role==='ASSISTANT'&&message.text===intake.clarificationQuestion));
   return <Card className={`quick-ticket-card smart-ticket-composer${hasConversation?' conversation-active':''}`}><div className="quick-ticket-heading"><div><p className="eyebrow">درخواست جدید</p><h2>درخواستتان را با زبان خودتان توضیح دهید</h2><p>ژوپیتر می‌تواند از روی متن یا صدای شما سایر فیلدها را پیشنهاد کند.</p></div><Sparkles aria-hidden="true"/></div><ContextualHelpTrigger actor={actor} relatedFeature="AI_TICKET_REVIEW" label="راهنمای دستیار هوشمند"/>
     <form className="quick-ticket-form" onSubmit={submit}>
@@ -317,7 +293,7 @@ export function TicketComposer({ actor, onCreated, onCancelled, tagVocabulary: a
       <SupportTeamSelector actor={actor} value={supportTeam} onChange={setSupportTeam}/>
       {secondaryProposalIds.length>0&&<p className="hint">تیم رسیدگی انتخاب‌شده برای همهٔ درخواست‌های این ارسال اعمال می‌شود.</p>}
       {error&&<p className="error composer-error" role="alert">{error}{pipeline==='FAILED'&&smartIntakeEnabled&&<button type="button" onClick={()=>void runAi()}>تلاش دوباره</button>}</p>}
-      <div className="quick-ticket-actions"><Button type="submit" loading={submitBusy} disabled={!!retryUntil||blocksManualSubmit(pipelineBusy,Boolean(recording),recordingActive)}><Send size={17}/>{retryUntil?`تلاش مجدد پس از ${new Date(retryUntil).toLocaleTimeString("fa-IR")}`:uncertain?"بررسی دوبارهٔ ثبت":secondaryProposalIds.length?`ثبت ${secondaryProposalIds.length+1} درخواست`:'ثبت درخواست'}</Button><Button type="button" variant="danger" className="cancel-intake-button" onClick={()=>setConfirmCancelOpen(true)} disabled={submitBusy||cancelBusy||!hasCancellableDraft}><Trash2 size={15}/>انصراف</Button><span>{draftNotice==='saving'?'در حال ذخیرهٔ امن پیش‌نویس…':draftNotice==='saved'?'پیش‌نویس امن ذخیره شد.':draftNotice==='failed'?'ذخیرهٔ پیش‌نویس ناموفق بود؛ متن شما حفظ شده است.':pipelineBusy&&!recording?'می‌توانید بدون انتظار برای AI، عنوان را دستی وارد و درخواست را ثبت کنید.':'AI هرگز درخواست را خودکار ثبت نمی‌کند؛ پیش از ارسال همه فیلدها قابل ویرایش‌اند.'}</span></div>
+      <div className="quick-ticket-actions"><Button type="submit" loading={submitBusy} disabled={!!retryUntil||blocksManualSubmit(pipelineBusy,Boolean(recording),recordingActive)}><Send size={17}/>{retryUntil?`تلاش مجدد پس از ${new Date(retryUntil).toLocaleTimeString("fa-IR")}`:uncertain?"بررسی دوبارهٔ ثبت":secondaryProposalIds.length?`ثبت ${secondaryProposalIds.length+1} درخواست`:'ثبت درخواست'}</Button><Button type="button" variant="danger" className="cancel-intake-button" onClick={()=>setConfirmCancelOpen(true)} disabled={submitBusy||cancelBusy||!hasCancellableDraft}><Trash2 size={15}/>انصراف</Button><span role={draft.warning?'alert':'status'}>{draft.notice|| (pipelineBusy&&!recording?'می‌توانید بدون انتظار برای AI، عنوان را دستی وارد و درخواست را ثبت کنید.':'AI هرگز درخواست را خودکار ثبت نمی‌کند؛ پیش از ارسال همه فیلدها قابل ویرایش‌اند.')}</span>{draft.retry&&<Button type="button" variant="ghost" onClick={draft.retry}>تلاش دوباره</Button>}</div>
     </form>
     <ConfirmDialog open={confirmBatchOpen} title="تأیید ثبت درخواست‌ها" body={confirmBatchBody} confirmLabel={`ثبت ${secondaryProposalIds.length+1} درخواست`} onClose={()=>setConfirmBatchOpen(false)} onConfirm={()=>{setConfirmBatchOpen(false);void saveTicket();}}/>
     <ConfirmDialog open={confirmCancelOpen} title="انصراف از پیش‌نویس درخواست" body="پیام‌ها، پیشنهادهای هوشمند و فایل‌های صوتی یا پیوست‌های موقت این پیش‌نویس حذف می‌شوند. در صورت نامشخص بودن نتیجهٔ ثبت، صف تیکت‌ها را بررسی کنید." confirmLabel="حذف پیش‌نویس" danger onClose={()=>setConfirmCancelOpen(false)} onConfirm={()=>{setConfirmCancelOpen(false);void cancelDraft();}}/>
