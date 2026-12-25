@@ -33,9 +33,10 @@ import { PersonalSupportModule } from './personal-support/personal-support.modul
 import { PersonalCapacityModule } from './personal-capacity/personal-capacity.module.js';
 import { PersonalPaymentModule } from './personal-payments/personal-payment.module.js';
 import { ObservabilityHubModule } from './observability/hub.module.js';
+import { TicketDraftModule } from './ticket-drafts/ticket-draft.module.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, TicketModule, NotificationModule, ConversationModule, AttachmentModule, AiModule, TranscriptionModule, ReportingModule, OrganizationModule, KnowledgeModule, SlaModule, EmailModule, TicketIntakeModule, OrganizationApplicationModule, DirectoryConnectorModule, CommercialModule, AssistModule, AppearanceModule, ProductHelpModule, PersonalCapacityModule, PersonalPaymentModule, PersonalSupportModule, ObservabilityHubModule],
+  imports: [DatabaseModule, AuthModule, TicketModule, NotificationModule, ConversationModule, AttachmentModule, AiModule, TranscriptionModule, ReportingModule, OrganizationModule, KnowledgeModule, SlaModule, EmailModule, TicketIntakeModule, TicketDraftModule, OrganizationApplicationModule, DirectoryConnectorModule, CommercialModule, AssistModule, AppearanceModule, ProductHelpModule, PersonalCapacityModule, PersonalPaymentModule, PersonalSupportModule, ObservabilityHubModule],
   controllers: [HealthController, InvestigationController, OperatorStatusController, PlatformPairingController],
   providers: [IncidentInbox, InvestigationService, OperatorStatusService, PlatformPairingService, HealthService, QueueWorker],
 })

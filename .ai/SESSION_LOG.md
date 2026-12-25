@@ -153,3 +153,11 @@ upload/download URL flow. Workspace lint, typecheck, tests, build, and
 `git diff --check` passed.
 
 GOAL-007 is next: role-specific RTL portals and their primary E2E flows.
+# 2026-12-26 · Gate B final remediation laboratory
+
+Approved scope covered J07 secure drafts and J08 auth continuity. Changes were
+implemented on `gate-b-final-remediation-20261226-01` and verified with the web
+typecheck, 25 web test files and production build. API typecheck passed. The
+full API test command was attempted, but integration suites requiring an
+ephemeral database were unavailable in this shell and reported missing/invalid
+database credentials. No real tenant or production data was used.

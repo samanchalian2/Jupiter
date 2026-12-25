@@ -16,4 +16,9 @@ describe('login presentation',()=>{
     }
     expect(css).toContain('.login-card .icon-button:is(:hover, :focus-visible, :active):not(:disabled) > svg');
   });
+  it('records the internal destination and explains why a session must be renewed',()=>{
+    expect(app).toContain("jupiter.auth.returnTo");
+    expect(app).toContain("jupiter.auth.notice");
+    expect(app).toContain('برای ادامهٔ همین درخواست، دوباره وارد شوید');
+  });
 });

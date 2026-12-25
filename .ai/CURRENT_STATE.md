@@ -2483,3 +2483,10 @@ Ticket details include a Persian evidence-only review panel for authorized staff
 Jupiter stores the request and its dispatch intent transactionally, rechecks staff
 and pairing authority through the private peer API, and displays the returned
 evidence on the original ticket. [Persian user guide](../docs/PLATFORM_EVIDENCE_REVIEW_FA.md)
+# Gate B final remediation laboratory update · 2026-12-26
+
+- Isolated branch: `gate-b-final-remediation-20261226-01`.
+- J07: secure tenant/user-scoped ticket draft snapshots added with 24-hour expiry, RLS, sensitive-field rejection and delete-on-submit/cancel. No production database was touched.
+- J08: expired-session handling now records the internal return path and a Persian re-login reason before returning to the same route. Login presentation and build checks pass.
+- Baseline before this isolated work: `3ee0d1741e37622a027eb31c6e848c941a24a1e5`.
+- Integration Contract remains `1.0.0`. Merge, Beta, Production and unrelated goals remain unauthorized.
