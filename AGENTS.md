@@ -14,3 +14,8 @@ without explicit authorization.
 
 The existing `AGENTS.md.txt` is a user-owned legacy draft; preserve it until
 the owner explicitly approves its removal.
+
+
+## Gate B5 · 2026-12-29
+
+Human-Friendly, Agent-Ready and Automation-First are permanent design principles. Keep standalone use, role checks and explicit human approvals. Test named controls, keyboard navigation, RTL and mobile first actions. Role-specific queues, scoped technical context and public onboarding. Keep public replies separate from internal notes and service evidence separate from ticket progress.

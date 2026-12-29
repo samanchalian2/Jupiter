@@ -46,6 +46,7 @@ type Group = {
 };
 type Overview = {
   state:keyof typeof states; enabled:boolean; pairs:Array<{id:string;site:string;service:string}>;
+  approved?:boolean; observationTime?:{measured?:string;expires?:string};
   pairId?:string; checkedAt?:string; freshUntil?:string; lastContactAt?:string; lastDeliveryAt?:string;
   compatible?:boolean|null; mapping?:boolean|null; peerVersion?:string; contract:string; serverTime?:number;
   local?:Group[]; remote?:Group[]|null;
@@ -85,11 +86,13 @@ function ConnectionCard({actor}:{actor:Actor}) {
   const [refresh,setRefresh]=useState(0);
   const [view,setView]=useState<Overview|null>(null);
   const [remoteReady,setRemoteReady]=useState(false);
+  const [evidenceFresh,setEvidenceFresh]=useState(false);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState(false);
 
   useEffect(()=>{
     const controller=new AbortController();
+    let observationExpiry:ReturnType<typeof setTimeout>;
     let expiry:ReturnType<typeof setTimeout>;
     let active=false;
     const load=async()=>{
@@ -106,6 +109,11 @@ function ConnectionCard({actor}:{actor:Actor}) {
         const ageLeft=data.freshUntil && data.serverTime
           ? Math.max(0,Date.parse(data.freshUntil)-data.serverTime-(performance.now()-started)) : 0;
         setRemoteReady(ageLeft>0);
+        clearTimeout(observationExpiry);
+        const remaining=data.observationTime?.expires && data.serverTime
+          ? Date.parse(data.observationTime.expires)-data.serverTime-(performance.now()-started) : 0;
+        setEvidenceFresh(remaining>0 && !!data.observationTime?.measured);
+        if(remaining>0) observationExpiry=setTimeout(()=>setEvidenceFresh(false),remaining);
         if(ageLeft>0) expiry=setTimeout(()=>setRemoteReady(false),ageLeft);
         setError(false);
         setView(data);
@@ -126,6 +134,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
     document.addEventListener('visibilitychange',recheck);
     return ()=>{
       controller.abort();
+      clearTimeout(observationExpiry);
       clearInterval(poll);
       clearTimeout(expiry);
       document.removeEventListener('visibilitychange',recheck);
@@ -143,6 +152,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
   const remote=remoteReady ? view?.remote??null : null;
   const local=view?.local??[];
   const groups=[...local,...(remote??[])];
+  const pending=groups.filter(row=>row.status==='waiting'||row.status==='retry').reduce((n,row)=>n+row.count,0);
   const current=view?.pairId && (!selected || selected===view.pairId);
   const mapping = current ? view?.pairs.find(pair => pair.id === view.pairId) : undefined;
   const change=()=>{
@@ -167,7 +177,7 @@ function ConnectionCard({actor}:{actor:Actor}) {
       </p>
       <details>
         <summary>راهنمای اتصال به J-Assist</summary>
-        <p>مدیر سامانه با مدیر پایش، مشتری را به سازمان و محل و سرویس را در پیکربندی اتصال هر دو سامانه مرتبط می‌کند. این صفحه فقط برای بررسی است.</p>
+        <p>مدیر سامانه با مدیر پایش، مشتری را به سازمان و محل و سرویس را در پیکربندی اتصال هر دو سامانه مرتبط می‌کند. مدیر سازمان می‌تواند از بخش جفت‌سازی همین کارت دعوت بسازد و پس از تأیید مدیر پایش، نگاشت را بررسی کند.</p>
         <p>اگر نگاشت وجود ندارد یا تأیید نشد، نام سازمان، محل و سرویس را برای مدیر سامانه بفرستید. پس از اصلاح، «بررسی وضعیت» را بزنید.</p>
         <p>اتصال دوطرفه تبادل پیام را تأیید می‌کند. برای سلامت سرویس، آخرین اندازه‌گیری معتبر را در تیکت یا هشدارهای همان مشتری ببینید.</p>
       </details>
@@ -187,7 +197,10 @@ function ConnectionCard({actor}:{actor:Actor}) {
           {view?.enabled&&current&&<p className="hint">این بررسی دربارهٔ اتصال سامانه‌هاست. وضعیت سرویس تحت پایش در تیکت نمایش داده می‌شود.</p>}
         </div>
         {current&&!!view?.enabled&&<>
-          <dl className="platform-connection-facts">
+          <dl className="platform-connection-facts" data-testid="connection-facts">
+            <div><dt>پیکربندی</dt><dd>{view.approved?'تأیید دوطرفه ثبت شده':'تأیید کامل نیست'}</dd></div>
+            <div><dt>پیام در انتظار یا تلاش دوباره</dt><dd>{view.local && remote ? countFormat.format(pending) : 'شمار کامل نامشخص'}</dd></div>
+            <div><dt>آخرین شاهد رخداد دریافتی</dt><dd>{view.observationTime?.measured ? <>{evidenceFresh?'تازه':'قدیمی'} · <Moment value={view.observationTime.measured}/></> : 'نامشخص'}</dd></div>
             <div><dt>آخرین بررسی اتصال</dt><dd><Moment value={view.checkedAt}/></dd></div>
             <div><dt>آخرین ارتباط تأییدشده</dt><dd><Moment value={view.lastContactAt}/></dd></div>
             <div><dt>آخرین تحویل موفق</dt><dd><Moment value={view.lastDeliveryAt}/></dd></div>

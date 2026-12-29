@@ -78,7 +78,7 @@ export class OperatorStatusService {
       if(selected && !pair) throw unavailable();
       return {pairs:pairs.map(p=>({id:p.id,site:p.site_label,service:p.service_label??'سرویس تحت پایش'})),pair};
     });
-    const base={enabled:enabled(),pairs:start.pairs,pairId:start.pair?.id,contract:version};
+    const base={approved:!!(start.pair?.active && start.pair.local_approved && start.pair.peer_approved),enabled:enabled(),pairs:start.pairs,pairId:start.pair?.id,contract:version};
     if(!base.enabled) return {...base,state:'disabled'};
     if(!start.pair) return {...base,state:'unconfigured'};
     const pair=start.pair;
@@ -140,8 +140,16 @@ export class OperatorStatusService {
         SELECT delivered_at FROM platform_investigations
           WHERE organization_id=$1 AND pair_id=$2 AND mapping_rev=$3 AND status<>'revoked'
         ) deliveries`,args)).rows[0]?.last;
+      const observationTime=(await c.query(
+        `SELECT l.technical_evidence->>'observed_at' AS measured, l.technical_evidence->>'fresh_until' AS expires
+         FROM platform_incident_receipts r JOIN platform_incident_links l
+         ON (l.organization_id,l.aggregate_id,l.ticket_id,l.source_installation,l.customer_ref)
+          =(r.organization_id,r.aggregate_id,r.local_ref,r.source_installation,r.customer_ref)
+         WHERE r.organization_id=$1 AND r.pair_id=$2 AND r.mapping_rev=$3
+           AND r.disposition='applied' AND l.applied_seq=r.applied_seq
+         ORDER BY r.received_at DESC LIMIT 1`,args)).rows[0];
       const local=(await c.query<DeliveryGroup>(localDelivery,args)).rows;
-      return {...base,state:currentCheck?.state??(checkedAt?'stale':'unknown'),
+      return {...base,observationTime,state:currentCheck?.state??(checkedAt?'stale':'unknown'),
         checkedAt,freshUntil,serverTime:Date.now(),lastContactAt:observation?.last_contact_at,lastDeliveryAt:received,
         compatible:currentCheck?.compatible??null,mapping:currentCheck?.mapping??null,
         peerVersion:currentCheck?.peerVersion,remote:currentCheck?.rows??null,local};

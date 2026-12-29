@@ -2490,3 +2490,8 @@ evidence on the original ticket. [Persian user guide](../docs/PLATFORM_EVIDENCE_
 - J08: expired-session handling now records the internal return path and a Persian re-login reason before returning to the same route. Login presentation and build checks pass.
 - Baseline before this isolated work: `3ee0d1741e37622a027eb31c6e848c941a24a1e5`.
 - Integration Contract remains `1.0.0`. Merge, Beta, Production and unrelated goals remain unauthorized.
+
+
+## Gate B5 · 2026-12-29
+
+Candidate branch only. Validation and human acceptance are tracked separately in Jupiter Platform under GATE-B5-20261229-01. Role-specific queues, scoped technical context and public onboarding. Keep public replies separate from internal notes and service evidence separate from ticket progress.

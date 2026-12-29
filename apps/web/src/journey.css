@@ -1,0 +1,25 @@
+.home-actions, .org-steps { display:flex; flex-wrap:wrap; gap:.75rem 1.25rem; align-items:center; }
+.home-actions a,.home-replies a,.dashboard-pro .card a { color:var(--text); text-decoration:underline; text-underline-offset:.25em; }
+.home-actions h2,.dashboard-pro .card h2 { font-size:1.04rem; margin:0; }
+.home-replies a { display:block; padding-block:.7rem; }
+.org-steps { list-style:none; margin:1rem 0; padding:0; font-size:.875rem; }
+.org-steps li { padding:.45rem .65rem; border-inline-start:2px solid var(--border); }
+.org-steps [aria-current] { border-color:var(--primary); background:var(--surface); font-weight:600; }
+.dashboard-pro { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }
+.dashboard-pro .metric-card { padding:1rem; }
+.dashboard-pro .metric-card strong { font-size:1.4rem; }
+.history-ticket-title:has(.incident-summary) { flex-wrap:wrap; gap:.35rem .7rem; }
+.history-ticket-row .history-ticket-title:has(.incident-summary) strong { white-space:normal; overflow-wrap:anywhere; }
+.incident-summary { display:block; flex-basis:100%; line-height:1.85; font-size:.84rem; overflow-wrap:anywhere; }
+.incident-summary > span { display:block; }
+.ticket-detail-pro .reply-composer { position:static; }
+.ticket-details-toggle,.app-shell .ticket-details-toggle:hover { padding-inline:.85rem; }
+.app-shell :is(button,.button-link,summary):focus-visible { outline:3px solid currentColor; outline-offset:3px; }
+.app-shell .button-link,.app-shell button { font-weight:550; }
+@media (max-width:640px) {
+  .dashboard-pro .actionable-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+  .dashboard-pro .metric-card { padding:.75rem; min-width:0; }
+  .history-ticket-row:has(.incident-summary) > button { display:flex; flex-direction:column; align-items:stretch; }
+  .history-ticket-row .history-ticket-title:has(.incident-summary) { display:flex; }
+  .org-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+}

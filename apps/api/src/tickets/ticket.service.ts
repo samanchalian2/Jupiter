@@ -10,7 +10,22 @@ export type CreateDraftData = { title:string; description:string; priority?:stri
 export type IntakeTagInput = { id?:string; name?:string; kind?:'DOMAIN'|'SERVICE_ASSET'|'ISSUE_TYPE'|'IMPACT_SCOPE'|'CONTEXT'|'OTHER' };
 const managerRoles = new Set(['ORG_ADMIN', 'SUPERVISOR']);
 const originField = (staff:boolean) => staff
-  ? 'EXISTS(SELECT 1 FROM platform_incident_links origin WHERE origin.organization_id=t.organization_id AND origin.ticket_id=t.id) AS monitoring_origin,'
+  ? `EXISTS(SELECT 1 FROM platform_incident_links origin WHERE origin.organization_id=t.organization_id AND origin.ticket_id=t.id) AS monitoring_origin,
+    ${process.env.PLATFORM_INTEGRATION_ENABLED==='true' ? `
+      (SELECT jsonb_build_object('service',p.service_label,'site',loc.name,'incident',l.aggregate_id,
+          'sequence',l.applied_seq,'status',l.technical_state,
+          'occurred_at',l.technical_evidence->>'occurred_at',
+          'observed_at',l.technical_evidence->>'observed_at','fresh_until',l.technical_evidence->>'fresh_until')
+       FROM platform_incident_links l
+       JOIN platform_incident_pairs p ON (p.organization_id,p.source_installation,p.customer_ref,p.location_id,p.service_ref)
+         =(l.organization_id,l.source_installation,l.customer_ref,l.location_id,l.service_ref)
+       JOIN locations loc ON (loc.organization_id,loc.id)=(p.organization_id,p.location_id)
+       WHERE l.organization_id=t.organization_id AND l.ticket_id=t.id
+         AND p.active AND p.local_approved AND p.peer_approved
+         AND EXISTS (SELECT 1 FROM platform_incident_receipts r WHERE r.organization_id=p.organization_id
+           AND r.pair_id=p.id AND r.mapping_rev=p.mapping_rev AND r.aggregate_id=l.aggregate_id
+           AND r.local_ref=t.id AND r.disposition='applied')
+       LIMIT 1) AS incident_summary,` : ''}`
   : '';
 const workerRoles = new Set(['ORG_ADMIN', 'SUPERVISOR', 'EXPERT']);
 const readableCatalogs = new Set(['departments', 'categories', 'subcategories', 'locations', 'disciplines']);
@@ -188,11 +203,18 @@ export class TicketService {
     });
   }
 
-  async page(actor: Actor, filters: { status?: string; priority?: string; query?: string; tag?: string; sort?: string; page?: number; pageSize?: number } = {}) {
+  async page(actor: Actor, filters: { unassigned?: boolean; status?: string; priority?: string; query?: string; tag?: string; sort?: string; page?: number; pageSize?: number } = {}) {
     const page = Math.max(1, Math.floor(filters.page ?? 1));
     const pageSize = Math.min(100, Math.max(10, Math.floor(filters.pageSize ?? 20)));
     return this.database.withOrganization(actor.organizationId, async (client) => {
-      const base = '($1::uuid IS NOT NULL) AND ($2::text IS NULL OR t.status=ANY(string_to_array($2,\',\'))) AND ($3::text IS NULL OR t.priority=$3) AND ($4::text IS NULL OR (t.title ILIKE \'%\'||$4||\'%\' OR t.description ILIKE \'%\'||$4||\'%\' OR EXISTS(SELECT 1 FROM ticket_tag_links search_link JOIN ticket_tags search_tag ON search_tag.id=search_link.tag_id WHERE search_link.ticket_id=t.id AND search_tag.name ILIKE \'%\'||$4||\'%\'))) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM ticket_tag_links filter_link WHERE filter_link.ticket_id=t.id AND filter_link.tag_id=$5))';
+    const incidentSearch = process.env.PLATFORM_INTEGRATION_ENABLED==='true' &&
+      actor.roles.some(role=>workerRoles.has(role)) && /^[a-f0-9-]{36}$/i.test(filters.query?.trim() ?? '');
+      const base = '($1::uuid IS NOT NULL) AND ($2::text IS NULL OR t.status=ANY(string_to_array($2,\',\'))) AND ($3::text IS NULL OR t.priority=$3) AND ($4::text IS NULL OR (t.title ILIKE \'%\'||$4||\'%\' OR t.description ILIKE \'%\'||$4||\'%\' OR EXISTS(SELECT 1 FROM ticket_tag_links search_link JOIN ticket_tags search_tag ON search_tag.id=search_link.tag_id WHERE search_link.ticket_id=t.id AND search_tag.name ILIKE \'%\'||$4||\'%\'))' + (incidentSearch ? ` OR EXISTS(
+        SELECT 1 FROM platform_incident_receipts r JOIN platform_incident_pairs p
+        ON p.id=r.pair_id AND p.organization_id=r.organization_id AND p.mapping_rev=r.mapping_rev
+        WHERE r.local_ref=t.id AND r.organization_id=t.organization_id AND r.aggregate_id::text=lower($4)
+        AND r.disposition='applied' AND p.active AND p.local_approved AND p.peer_approved)` : '') +
+        ') AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM ticket_tag_links filter_link WHERE filter_link.ticket_id=t.id AND filter_link.tag_id=$5))';
       const orderBy = filters.sort === 'oldest' ? 't.created_at ASC' : filters.sort === 'priority' ? "CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'NORMAL' THEN 3 ELSE 4 END, t.created_at DESC" : filters.sort === 'recent' ? 'last_activity_at DESC,t.created_at DESC' : 't.created_at DESC';
       const fields = `t.id,t.ticket_number,t.title,t.description,t.status,t.priority,t.requester_user_id,t.created_at,t.updated_at,
         ${originField(actor.roles.some(role=>managerRoles.has(role) || role==="EXPERT"))}
@@ -206,7 +228,7 @@ export class TicketService {
       const manager = actor.roles.some((role) => managerRoles.has(role));
       const expert = actor.roles.includes('EXPERT');
       const scope = manager ? '' : expert ? 'JOIN ticket_assignments mine ON mine.ticket_id=t.id AND mine.ended_at IS NULL AND mine.assigned_to_user_id=$1' : '';
-      const requester = manager || expert ? '' : ' AND t.requester_user_id=$1';
+      const requester = manager && filters.unassigned ? ' AND NOT EXISTS(SELECT 1 FROM ticket_assignments a WHERE a.ticket_id=t.id AND a.ended_at IS NULL)' : manager || expert ? '' : ' AND t.requester_user_id=$1';
       const joins = `${scope} LEFT JOIN ticket_assignments assignment ON assignment.ticket_id=t.id AND assignment.ended_at IS NULL LEFT JOIN users assignee ON assignee.id=assignment.assigned_to_user_id`;
       const items = await client.query(`SELECT ${fields} FROM tickets t ${joins} WHERE ${base}${requester} ORDER BY ${orderBy} LIMIT $6 OFFSET $7`, values);
       const total = await client.query<{total:number}>(`SELECT count(*)::int AS total FROM tickets t ${scope} WHERE ${base}${requester}`, values.slice(0, 5));

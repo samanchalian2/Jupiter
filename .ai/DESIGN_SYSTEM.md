@@ -414,3 +414,8 @@ team. Jupiter remains visible when disabled, with readable inline reason rather
 than tooltip-only text. No color/brand change or new navigation. Native keyboard
 behavior and44px label targets. Operational Assist reply forms are not commercial
 configuration forms and must remain visible when those forms are collapsed.
+
+
+## Gate B5 · 2026-12-29
+
+Human-Friendly, Agent-Ready and Automation-First are permanent design principles. Keep standalone use, role checks and explicit human approvals. Test named controls, keyboard navigation, RTL and mobile first actions. Role-specific queues, scoped technical context and public onboarding. Keep public replies separate from internal notes and service evidence separate from ticket progress.
