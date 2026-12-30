@@ -67,7 +67,9 @@ function RoleHome({actor,staff}:{actor:Actor;staff:boolean}) {
         {data.reviewed ? <><NavLink to={'/tickets/'+data.reviewed.id+'?tab=details'}>#{data.reviewed.ticket_number} · {data.reviewed.title}</NavLink>
           <LatestReview key={data.reviewed.id} actor={actor} ticketId={data.reviewed.id}/></> : <p>بررسی قابل نمایشی در دسترس نیست.</p>}
       </section>}
-      <PlatformConnection actor={actor}/>
+    </>}
+    <PlatformConnection actor={actor}/>
+    {!error && data && <>
       <section className="card recent-work"><div className="section-heading"><div><h2 id="recent-work-title">آخرین فعالیت‌ها</h2><p className="hint">تا ۸ تیکت به‌روز شده اخیر</p></div><NavLink to="/tickets">همه تیکت‌ها</NavLink></div><div className="table-wrap" role="region" aria-labelledby="recent-work-title" tabIndex={0}><table><thead><tr><th>شماره</th><th>عنوان</th><th>وضعیت</th><th>مسئول</th><th>به‌روزرسانی</th></tr></thead><tbody>{data.recent.map((ticket)=><tr key={ticket.id}><td>#{ticket.ticket_number}</td><td><NavLink to={"/tickets/"+ticket.id}>{ticket.title}</NavLink></td><td><StatusBadge tone={ticket.status==='RESOLVED'||ticket.status==='CLOSED'?'success':ticket.status==='WAITING_FOR_REQUESTER'?'warning':ticket.status==='IN_PROGRESS'?'info':'neutral'}>{labels[ticket.status]??'نامشخص'}</StatusBadge></td><td>{ticket.assignee_display_name??'بدون مسئول'}</td><td>{new Date(ticket.updated_at).toLocaleString('fa-IR')}</td></tr>)}{!data.recent.length&&<tr><td colSpan={5}>فعالیتی ثبت نشده است.</td></tr>}</tbody></table></div></section>
     </>}
   </section>;
