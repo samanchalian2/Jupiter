@@ -539,7 +539,11 @@ function ScopedTicketWorkspace({
                     </span>
                     <strong>{ticket.title}</strong>
                     {ticket.monitoring_origin&&<span className="platform-ticket-source">گزارش پایش J-Assist</span>}
-                    {ticket.incident_summary && <IncidentSummary summary={ticket.incident_summary}/>}
+                    {ticket.incident_summary ? <IncidentSummary summary={ticket.incident_summary}/> :
+                      ticket.monitoring_origin && <span className="incident-summary" data-testid="incident-unavailable">
+                        زمان ثبت تیکت <bdi>{new Date(ticket.created_at).toLocaleString("fa-IR")}</bdi>
+                        <span>جزئیات پایش در دسترس نیست. وضعیت فنی نامشخص است.</span>
+                      </span>}
                   </div>
                   <div className="history-ticket-meta">
                     <span
