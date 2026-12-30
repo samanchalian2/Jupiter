@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { App, SetupRoute, type Actor, type Session } from './App';
 import { MemoryRouter } from 'react-router-dom';
 import { canUseLocalVerification, isOrganizationApplicationsPath, verificationDeliveryMessage } from './onboardingExperience';
@@ -13,11 +13,18 @@ describe('GOAL-070 public onboarding regression',()=>{
     vi.stubGlobal('window',{location:{pathname:'/platform',search:''}});
     expect(renderToStaticMarkup(<App/>)).toContain('دسترسی به مدیریت پلتفرم ندارید');
   });
-  it('resolves Setup admin routes from router location, not an outer window snapshot',()=>{
+  it('resolves Setup admin routes from router location, not an outer window snapshot',async()=>{
     const actor={organizationId:'fixture',membership:{role_codes:['ORG_OWNER'],organization_status:'setup'},session:{accessToken:'test',user:{id:'owner'}}} as Actor;
-    const render=(path:string)=>renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><SetupRoute actor={actor} onLogout={()=>undefined}/></MemoryRouter>);
-    expect(render('/admin/automation')).toContain('سیاست‌های SLA');
-    expect(render('/')).toContain('راهنمای راه‌اندازی سازمان');
+    const render=async(path:string)=>{
+      // Wait for the administration route to resolve before inspecting its content.
+      const stream=await renderToReadableStream(<MemoryRouter initialEntries={[path]}><SetupRoute actor={actor} onLogout={()=>undefined}/></MemoryRouter>);
+      await stream.allReady;
+      return new Response(stream).text();
+    };
+    expect(await render('/admin/automation')).toContain('سیاست‌های SLA');
+    const setup=await render('/');
+    expect(setup).toContain('راهنمای راه‌اندازی سازمان');
+    expect(setup).not.toContain('سیاست‌های SLA');
   });
   it('gives a requester a refresh action and does not expose setup management controls',()=>{
     const actor={organizationId:'fixture',membership:{role_codes:['REQUESTER'],organization_status:'setup'},session:{accessToken:'test',user:{id:'requester'}}} as Actor;

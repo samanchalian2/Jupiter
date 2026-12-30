@@ -6,6 +6,7 @@ import { JupiterObservability } from './JupiterObservability.js';
 import { initializeThemeMode } from './AppearanceTokens.js';
 import './styles.css';
 import './design-system.css';
+import './journey.css';
 
 initializeThemeMode();
 

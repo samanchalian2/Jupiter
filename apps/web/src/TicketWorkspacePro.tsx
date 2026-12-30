@@ -19,6 +19,7 @@ type View = {
   is_shared: boolean;
 };
 type Filters = {
+  unassigned?: boolean;
   status: string;
   priority: string;
   tag: string;
@@ -74,9 +75,16 @@ function ScopedTicketWorkspace({
       return null;
     }
   };
+  const view = new URLSearchParams(location.search).get("view");
+  const preset: Record<string,string> = {
+    all:"",waiting:"WAITING_FOR_REQUESTER",completed:"RESOLVED,CLOSED",working:"IN_PROGRESS",
+    open:"OPEN,IN_PROGRESS",urgent:"OPEN,IN_PROGRESS",unassigned:"OPEN,IN_PROGRESS"
+  };
+  const initial:Filters|null = view && Object.hasOwn(preset,view)
+    ? {status:preset[view],priority:view==="urgent"?"URGENT":"",query:"",tag:"",sort:"recent",unassigned:manager && view==="unassigned"} : null;
   const [filters, setFilters] = useState<Filters>(
     () =>
-      savedFilters() ?? { status: "", priority: "", tag: "", query: "", sort: "recent" },
+      initial ?? savedFilters() ?? { status: "", priority: "", tag: "", query: "", sort: "recent" },
   );
   const searchField = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState(filters.query);
@@ -85,7 +93,7 @@ function ScopedTicketWorkspace({
   const [receipt, setReceipt] = useState<{id:string; number?:string; message:string; uploading?:boolean}>();
   const bulkPending = useRef(false);
   const [error, setError] = useState("");
-  const [composerOpen, setComposerOpen] = useState(!staff || new URLSearchParams(location.search).get("compose")==="1");
+  const [composerOpen, setComposerOpen] = useState((!staff && !initial) || new URLSearchParams(location.search).get("compose")==="1");
   useEffect(()=>{if(new URLSearchParams(location.search).get("compose")==="1")setComposerOpen(true);},[location.search]);
   const [notice, setNotice] = useState("");
   const [failedAttachment,setFailedAttachment]=useState<{ticketId:string;file:File}|null>(null);
@@ -94,6 +102,7 @@ function ScopedTicketWorkspace({
   const filtersCloseRef = useRef<HTMLButtonElement>(null);
 
   const query = new URLSearchParams({ page:String(page), pageSize:"20", sort:filters.sort });
+  if (manager && filters.unassigned) query.set("unassigned","1");
   if (filters.status) query.set("status", filters.status);
   if (filters.priority) query.set("priority", filters.priority);
   if (filters.tag) query.set("tag", filters.tag);
@@ -168,13 +177,14 @@ function ScopedTicketWorkspace({
   ];
   const tagName = tags.find(tag => tag.id === filters.tag)?.name;
   const constraints = [
+    ["واگذاری", manager && filters.unassigned ? "بدون مسئول" : ""],
     ["وضعیت", statusTabs.find(item => item.value === filters.status && filters.status)?.label || statusLabels[filters.status]],
     ["اولویت", priorityLabels[filters.priority]],
     ["برچسب", filters.tag && (tagName || (vocabulary.loading ? "در حال دریافت…" : "نام در دسترس نیست"))],
     ["جست‌وجو", filters.query.trim()],
   ].filter(([, value]) => value);
   const clearConstraints = () => {
-    setFilters(current => ({...current, status:"", priority:"", tag:"", query:""}));
+    setFilters(current => ({...current, unassigned:false, status:"", priority:"", tag:"", query:""}));
     setSearch("");
     setPage(1);
     setChecked([]);
@@ -355,7 +365,7 @@ function ScopedTicketWorkspace({
               onChange={(event) =>
                 setSearch(event.target.value)
               }
-              placeholder="جست‌وجو با شماره یا عنوان"
+              placeholder={staff?"جست‌وجو با شماره، عنوان یا شناسهٔ رخداد":"جست‌وجو با شماره یا عنوان"}
             />
           </label>
           <Button type="submit" variant="secondary">
@@ -529,6 +539,11 @@ function ScopedTicketWorkspace({
                     </span>
                     <strong>{ticket.title}</strong>
                     {ticket.monitoring_origin&&<span className="platform-ticket-source">گزارش پایش J-Assist</span>}
+                    {ticket.incident_summary ? <IncidentSummary summary={ticket.incident_summary}/> :
+                      ticket.monitoring_origin && <span className="incident-summary" data-testid="incident-unavailable">
+                        زمان ثبت تیکت <bdi>{new Date(ticket.created_at).toLocaleString("fa-IR")}</bdi>
+                        <span>جزئیات پایش در دسترس نیست. وضعیت فنی نامشخص است.</span>
+                      </span>}
                   </div>
                   <div className="history-ticket-meta">
                     <span
@@ -609,4 +624,20 @@ function ScopedTicketWorkspace({
       />
     </section>
   );
+}
+
+export function IncidentSummary({summary:s}:{summary:NonNullable<Ticket['incident_summary']>}) {
+  const expiry=Date.parse(s.fresh_until || '');
+  const [,tick]=useState(0);
+  useEffect(()=>{
+    if(!Number.isFinite(expiry) || expiry<=Date.now())return;
+    const timer=setTimeout(()=>tick(x=>x+1),expiry-Date.now()+1);
+    return ()=>clearTimeout(timer);
+  },[expiry]);
+  const stamp=s.occurred_at || s.observed_at;
+  const fresh=s.status && expiry>Date.now() && Date.parse(s.observed_at || '')<=Date.now();
+  return <span className="incident-summary" data-testid="incident-summary">
+    <bdi>{s.service || 'سرویس تحت پایش'}</bdi> · <bdi>{s.site}</bdi> · پیام {s.sequence}
+    <span>{s.occurred_at?'زمان رخداد':'زمان مشاهده'} {stamp ? new Date(stamp).toLocaleString('fa-IR'):'نامشخص'} · وضعیت فنی {fresh && s.status ? {up:'بازگشت سرویس',down:'قطعی',degraded:'اختلال'}[s.status] : 'نامشخص، شاهد تازه نداریم'}</span>
+  </span>;
 }

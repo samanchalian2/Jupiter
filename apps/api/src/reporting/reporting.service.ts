@@ -30,10 +30,14 @@ export class ReportingService {
   async overview(actor: Actor) {
     const staff = actor.roles.some((role) => ['ORG_ADMIN', 'SUPERVISOR', 'EXPERT'].includes(role));
     return this.database.withOrganization(actor.organizationId, async (client) => {
-      const scope = staff ? '' : ' AND requester_user_id=$1';
-      const values = staff ? [] : [actor.userId];
+      const manager = actor.roles.some(role=>['ORG_ADMIN','SUPERVISOR'].includes(role));
+      const scope = manager ? '' : staff
+        ? ' AND EXISTS (SELECT 1 FROM ticket_assignments mine WHERE mine.ticket_id=tickets.id AND mine.organization_id=tickets.organization_id AND mine.assigned_to_user_id=$1 AND mine.ended_at IS NULL)'
+        : ' AND tickets.requester_user_id=$1';
+      const values = manager ? [] : [actor.userId];
       const metrics = (await client.query<{total:number;active:number;in_progress:number;waiting:number;completed:number;unassigned:number;at_risk:number}>(
         `SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE priority='URGENT' AND status IN ('OPEN','IN_PROGRESS'))::int AS urgent,
           count(*) FILTER (WHERE status IN ('OPEN','IN_PROGRESS','WAITING_FOR_REQUESTER'))::int AS active,
           count(*) FILTER (WHERE status='IN_PROGRESS')::int AS in_progress,
           count(*) FILTER (WHERE status='WAITING_FOR_REQUESTER')::int AS waiting,
@@ -49,7 +53,25 @@ export class ReportingService {
          LEFT JOIN users assignee ON assignee.id=assignment.assigned_to_user_id
          WHERE true${scope} ORDER BY tickets.updated_at DESC LIMIT 8`, values,
       )).rows;
-      return { ...metrics, recent };
+      const setup = actor.roles.includes('ORG_ADMIN') ? (await client.query(
+        `SELECT (SELECT count(*)::int FROM memberships WHERE organization_id=$1 AND status='active') AS members,
+          (SELECT count(*)::int FROM memberships WHERE organization_id=$1 AND status<>'active') AS inactive,
+          (SELECT count(*)::int FROM locations WHERE organization_id=$1) AS sites,
+          (SELECT count(*)::int FROM categories WHERE organization_id=$1) AS services`, [actor.organizationId])).rows[0] : undefined;
+      const replies = staff ? [] : (await client.query(
+        `SELECT t.id,t.ticket_number,t.title,left(m.body,140) AS excerpt,m.created_at
+         FROM tickets t JOIN ticket_messages m ON (t.organization_id,t.id)=(m.organization_id,m.ticket_id)
+         WHERE t.organization_id=$1 AND t.requester_user_id=$2 AND m.author_user_id<>$2
+         ORDER BY m.created_at DESC LIMIT 3`,[actor.organizationId,actor.userId])).rows;
+      const reviewed = staff && process.env.PLATFORM_INTEGRATION_ENABLED==='true' ? (await client.query(
+        `SELECT tickets.id,tickets.title,tickets.ticket_number,max(i.created_at) AS requested_at
+         FROM tickets JOIN platform_investigations i ON (i.organization_id,i.ticket_id)=(tickets.organization_id,tickets.id)
+         WHERE tickets.status<>'DRAFT' AND i.status<>'revoked' ${scope}
+         GROUP BY tickets.id ORDER BY requested_at DESC LIMIT 1`,values)).rows[0] : undefined;
+      const unassigned = manager ? metrics?.unassigned : staff ? (await client.query(
+        `SELECT count(*)::int AS count FROM tickets t WHERE t.status IN ('OPEN','IN_PROGRESS')
+         AND NOT EXISTS(SELECT 1 FROM ticket_assignments a WHERE a.ticket_id=t.id AND a.ended_at IS NULL)`)).rows[0]?.count : undefined;
+      return { ...metrics, unassigned, recent, setup, replies, reviewed };
     });
   }
 

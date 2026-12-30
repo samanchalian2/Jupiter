@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { request, type Actor } from './App';
+import { useTicketRead } from './ticketRead';
 import { Button, Card } from './ui';
 import { reviewState, retryAt, type RequestFailure } from './ticketPolicy';
 
@@ -162,4 +163,12 @@ export function PlatformEvidenceReview({actor,ticketId}:{actor:Actor;ticketId:st
       </details>}
     </section>
   </Card>;
+}
+
+export function LatestReview({actor,ticketId}:{actor:Actor;ticketId:string}) {
+  const read=useTicketRead<Overview>(actor,'/tickets/'+ticketId+'/platform-reviews','آخرین بررسی');
+  if(read.loading) return <p role="status">در حال دریافت نتیجه…</p>;
+  if(read.failure) return <p role="alert">نتیجه دریافت نشد. جزئیات تیکت را باز کنید.</p>;
+  const latest=read.data?.reviews[0];
+  return latest ? <ReviewResult review={{...latest,canRevoke:false}} busy={false} onRevoke={()=>undefined}/> : <p>نتیجه‌ای ثبت نشده است.</p>;
 }

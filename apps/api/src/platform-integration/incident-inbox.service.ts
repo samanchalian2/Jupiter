@@ -148,7 +148,7 @@ export class IncidentInbox {
           ticket_id=excluded.ticket_id, applied_seq=excluded.applied_seq, source_version=excluded.source_version,
           technical_state=excluded.technical_state, technical_evidence=excluded.technical_evidence`,
         [...stream,pair.location_id,pair.service_ref,ticketId,next,view.source_version,technicalState,
-          technicalState ? JSON.stringify(p.evidence) : null]);
+          technicalState ? JSON.stringify({...p.evidence,occurred_at:view.occurred_at}) : null]);
         // A newer authoritative image also settles pending messages it has overtaken.
         // Keep their original receipt and digest so the sender can reconcile without resending.
         await client.query(`UPDATE platform_incident_receipts
